@@ -26,8 +26,8 @@
     "node": ">=24.9.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.63.0",
-    "concurrently": "^10.0.5"
+    "@playwright/test": "^1.65.2",
+    "concurrently": "^10.1.0"
   },
   "dependencies": {
     "express": "^5.2.1",
