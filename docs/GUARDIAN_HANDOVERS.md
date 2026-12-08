@@ -16,6 +16,18 @@ Related: [GUARDIAN_ASSESSMENTS.md](GUARDIAN_ASSESSMENTS.md) (consumer guide), [G
 
 <!-- Add new entries directly below this line, above older ones. -->
 
+## 2026-12-08: Resolve PR 124 conflicts with Main
+
+**Classification:** none. **From:** OSCAL Reports assistant, merge-resolution commit. **To:** Guardian coding assistant.
+
+**What changed / effect (VERIFIED):** Merged `origin/Main` into the latest PR head in an isolated worktree. Main's tree exactly matches the source commit of the earlier squash-merged PR 111, and that source is already an ancestor of this PR. Retained the newer PR contents for every conflict. Before adding this handover, `git diff --exit-code HEAD` verified the complete application tree was unchanged. No Guardian API, identity, grant, dependency, runtime or deployment change; no action required. The original dirty checkout remains untouched.
+
+**Test receipt (VERIFIED):** Focused risk/settings/integrity checks: 4 suites, 70 tests passed. All four deployment CI scripts and 8 TrueNAS tests passed. Full gate **PASS**: 71 backend suites / 688 passed, 1 skipped; 5 IdP suites / 42 passed, 1 skipped; both Guardian token shapes and mandatory 401/403 denials passed; 23 browser tests passed; frontend build, whitespace and server smoke passed. The first worktree gate lacked the expected sibling Guardian checkout; restoring that layout with a temporary read-only reference resolved the environment failure without changing code. Existing dependency installations were reused; no package installation or regeneration was needed.
+
+Command: `GUARDIAN_ACCEPTANCE_REPORT='/Users/mkesharw/Documents/GuardianAgent/data/Adobe Artefacts/DigitalSovereignEDSAustralia_ComplianceReport_2026-08-17.json' bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh --full`.
+
+**Not verified (UNKNOWN - owner must supply):** No new real Okta/Authentik sign-in, live Guardian fetch or deployment was performed for this ancestry-only merge. Automated IdPs/browser responses are mocked; the cached provider harness uses test-only authentication. **Rollback (PROPOSED):** Revert only this merge through a separately approved branch operation; do not reset user work. **Open items (VERIFIED):** No provider action required. Guardian session discovery returned no current checkout session, so the ledger is the handover.
+
 ## 2026-12-08: Publish accumulated fixes as version 2.1.4
 
 **Classification:** informational. **From:** OSCAL Reports assistant, uncommitted release bundle. **To:** Guardian coding assistant.
