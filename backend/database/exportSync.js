@@ -1,6 +1,8 @@
 /**
  * Copyright 2025 Adobe. All rights reserved.
  * Copyright (c) 2025 Mukesh Kesharwani
+ * Concept: Mukesh Kesharwani
+ * Contact: mukesh.kesharwani@adobe.com
  *
  * Licensed under the MIT License. See LICENSE file for details.
  */
@@ -21,7 +23,7 @@ const CONTROL_PAYLOAD_KEYS = [
   'status', 'responsibleParty', 'controlOwner', 'consumerGuidance',
   'implementationDate', 'reviewDate', 'nextReviewDate', 'controlType', 'evidence', 'testingObjective',
   'testingProcedure', 'testingFrequency', 'lastTestDate', 'apiUrl', 'apiCredentialId', 'apiResponseData',
-  'apiDataHistory', 'riskRating', 'frameworks', 'compensatingControls', 'exceptions',
+  'apiDataHistory', 'riskRating', 'residualRisk', 'justification', 'frameworks', 'compensatingControls', 'exceptions',
   'id', 'title', 'catalogTitle', 'groupTitle', 'catalogDescription',
   'adobeTeamResponsible'
 ];

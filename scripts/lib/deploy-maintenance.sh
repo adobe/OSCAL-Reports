@@ -219,29 +219,63 @@ deploy_maintenance__restore_alb_traffic() {
 
 deploy_maintenance__suspend_asg() {
   local role="$1"
-  local asg_name proc_args=()
+  local asg_name state_dir existing proc_args=()
   asg_name=$(deploy_maintenance__asg_name "$role")
   [ -z "$asg_name" ] && return 1
+  state_dir=$(deploy_maintenance__state_dir "$role")
   local p
-  for p in "${DEPLOY_ASG_SUSPEND_PROCESSES[@]}"; do
-    proc_args+=(--scaling-processes "$p")
-  done
-  aws autoscaling suspend-processes --auto-scaling-group-name "$asg_name" "${proc_args[@]}" >/dev/null
-  printf '%s' "$asg_name" >"$(deploy_maintenance__state_dir "$role")/asg_name.txt"
+  if [ -f "$state_dir/asg_owned_suspend_processes.txt" ]; then
+    while IFS= read -r p; do
+      [ -z "$p" ] || proc_args+=("$p")
+    done <"$state_dir/asg_owned_suspend_processes.txt"
+  else
+    existing=$(aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names "$asg_name" \
+      --query 'AutoScalingGroups[0].SuspendedProcesses[].ProcessName' --output text) || return 1
+    existing=$(printf '%s' "$existing" | tr '\t\n' '  ')
+    for p in "${DEPLOY_ASG_SUSPEND_PROCESSES[@]}"; do
+      case " $existing " in
+        *" $p "*) ;;
+        *) proc_args+=("$p") ;;
+      esac
+    done
+  fi
+  printf '%s' "$asg_name" >"$state_dir/asg_name.txt"
+  if [ "${#proc_args[@]}" -gt 0 ]; then
+    printf '%s\n' "${proc_args[@]}" >"$state_dir/asg_owned_suspend_processes.txt"
+  else
+    : >"$state_dir/asg_owned_suspend_processes.txt"
+  fi
+  if [ "${#proc_args[@]}" -gt 0 ]; then
+    if ! aws autoscaling suspend-processes --auto-scaling-group-name "$asg_name" \
+      --scaling-processes "${proc_args[@]}" >/dev/null; then
+      rm -f "$state_dir/asg_owned_suspend_processes.txt"
+      echo "deploy-maintenance: failed to suspend ASG processes for $role" >&2
+      return 1
+    fi
+  fi
   return 0
 }
 
 deploy_maintenance__resume_asg() {
   local role="$1"
-  local asg_name proc_args=()
+  local asg_name state_dir proc_args=()
   asg_name=$(deploy_maintenance__read_state_file "$role" "asg_name.txt")
   [ -z "$asg_name" ] && asg_name=$(deploy_maintenance__asg_name "$role")
   [ -z "$asg_name" ] && return 0
+  state_dir=$(deploy_maintenance__state_dir "$role")
+  [ -f "$state_dir/asg_owned_suspend_processes.txt" ] || return 0
   local p
-  for p in "${DEPLOY_ASG_SUSPEND_PROCESSES[@]}"; do
-    proc_args+=(--scaling-processes "$p")
-  done
-  aws autoscaling resume-processes --auto-scaling-group-name "$asg_name" "${proc_args[@]}" >/dev/null 2>&1 || true
+  while IFS= read -r p; do
+    [ -z "$p" ] || proc_args+=("$p")
+  done <"$state_dir/asg_owned_suspend_processes.txt"
+  if [ "${#proc_args[@]}" -gt 0 ]; then
+    if ! aws autoscaling resume-processes --auto-scaling-group-name "$asg_name" \
+      --scaling-processes "${proc_args[@]}" >/dev/null; then
+      echo "deploy-maintenance: failed to restore ASG processes for $role" >&2
+      return 1
+    fi
+  fi
+  rm -f "$state_dir/asg_owned_suspend_processes.txt"
   return 0
 }
 
@@ -393,6 +427,25 @@ deploy_maintenance_wait_target_healthy() {
 }
 
 # Curl /health/ready and SPA root on the instance (localhost) via SSH or the deploy script's SSM transport.
+deploy_maintenance_wait_instance_bootstrap() {
+  local ip="$1" key="$2" ssh_user="${3:-ec2-user}" ssh_args=(-o ConnectTimeout=120)
+  [ -z "$key" ] || ssh_args+=(-i "$key")
+  ssh "${ssh_args[@]}" "${ssh_user}@${ip}" 'bootstrap_status=0
+sudo timeout 900 cloud-init status --wait || bootstrap_status=$?
+case "$bootstrap_status" in
+  0) ;;
+  1|2)
+    if test -f /var/lib/cloud/instance/boot-finished && mountpoint -q /opt/oscal; then
+      echo "deploy-maintenance: bootstrap completed with errors; data mount verified, guarded code repair continues" >&2
+    else
+      echo "deploy-maintenance: bootstrap incomplete or data volume not mounted; aborting code deployment" >&2
+      exit "$bootstrap_status"
+    fi
+    ;;
+  *) echo "deploy-maintenance: bootstrap wait failed ($bootstrap_status)" >&2; exit "$bootstrap_status" ;;
+esac'
+}
+
 deploy_maintenance_verify_instance_ready() {
   local ip="$1"
   local ssh_key="$2"
@@ -430,8 +483,8 @@ deploy_maintenance_exit() {
     fi
   fi
   deploy_maintenance__unprotect_instance "$role" || true
-  deploy_maintenance__resume_asg "$role" || true
-  DEPLOY_MAINTENANCE_ACTIVE_ROLES=$(printf '%s' "$DEPLOY_MAINTENANCE_ACTIVE_ROLES" | tr ' ' '\n' | grep -vx "$role" | tr '\n' ' ')
+  deploy_maintenance__resume_asg "$role" || return $?
+  DEPLOY_MAINTENANCE_ACTIVE_ROLES=$(printf '%s' "$DEPLOY_MAINTENANCE_ACTIVE_ROLES" | tr ' ' '\n' | { grep -vx "$role" || test "$?" -eq 1; } | tr '\n' ' ')
   return 0
 }
 
@@ -440,7 +493,8 @@ deploy_maintenance_trap_cleanup() {
   local role
   for role in $DEPLOY_MAINTENANCE_ACTIVE_ROLES; do
     [ -z "$role" ] && continue
-    deploy_maintenance_exit "$role" 2>/dev/null || true
+    if ! deploy_maintenance_exit "$role"; then
+      echo "deploy-maintenance: cleanup incomplete for $role; ownership state retained in $DEPLOY_MAINTENANCE_STATE_DIR/$role" >&2
+    fi
   done
-  DEPLOY_MAINTENANCE_ACTIVE_ROLES=""
 }

@@ -277,8 +277,8 @@ cd /mnt/pool1/Documents/KACI-Apps/OSCAL-Report-Generator-Green
 
 # What happens:
 # ✓ Config persistence verified
-# ✓ Current version: 1.9.0 (example — use values printed by the script)
-# ✓ GitHub version: 1.9.0
+# ✓ Current version: 2.1.1 (example — use values printed by the script)
+# ✓ GitHub version: 2.1.1
 # ✓ Versions match - no build needed
 ```
 
@@ -789,9 +789,19 @@ By default (`run_oscal_via_docker = false`), EC2 instances:
 - Store **config and users on EBS** at **/opt/oscal/data** (no S3 mount). **ec2_automation** (cron every 10 min) backs up config, users, and logs to S3 (`config/green/`, `config/blue/`, `logs/green/`, `logs/blue/`) so data is retained if instances are replaced (max 10 min loss).
 - Run the app via **systemd** (`oscal-reporter.service`) after code is deployed.
 
-To **deploy or update application code** after Terraform apply, use **`./scripts/deploy-to-ec2.sh`** from the repo root. The script publishes the reviewed repository snapshot to `s3://<bucket>/installer/` when requested, then uses **SSM Run Command** to sync/build/restart on EC2, run readiness/smoke checks, and collect deployment logs. No SSH private key is required for this deployment path. The separate interactive `scripts/ssh-ec2.sh` and `scripts/debug/scp-to-ec2.sh` helpers remain SSH-based.
+To **deploy or update application code** after Terraform apply, use **`./scripts/deploy-to-ec2.sh`** from the repo root. The script publishes the reviewed repository snapshot to `s3://<bucket>/installer/` when requested, then uses **SSM Run Command** to sync/build/restart on EC2, run readiness/smoke checks, and collect deployment logs. No SSH private key is required for this deployment path. For interactive access, `scripts/ssh-ec2.sh` uses native SSM Session Manager without an SSH key; run instance diagnostics from that shell.
 
 Set **`TERRAFORM_DIR`** to the intended environment (for example `export TERRAFORM_DIR=$PWD/terraform/envs/aws4403`) so Terraform outputs and workspace state match the AWS stack. AWS credentials are loaded from Pass (default `AWS/AMS_4403-STG`; override with `AWS_PASS_ENTRY`). SSM Run Command is noninteractive; it is not `aws ssm start-session`.
+
+Installer upload, instance download and automatic updates exclude local `.env` files (including nested variants), assistant/editor configuration, Finder metadata and local browser-test output. Environment files already present on EC2 are preserved, not replaced from the laptop. AWS sync exclusions do not delete previously uploaded excluded objects; audit any older installer snapshots separately without downloading or printing their secret contents. Code-only releases should use `DEPLOY_CONFIG_S3_SKIP=1 DEPLOY_RDS_BOOTSTRAP_SKIP=1 DEPLOY_SKIP_OS_PACKAGE_UPDATE=1 DEPLOY_TERRAFORM_APPLY=0` for both upload and deployment, preserving EBS configuration and avoiding an infrastructure apply. Set `DEPLOY_GENERIC_OIDC_TLS_RELAXED=0` to leave existing TLS configuration untouched rather than installing a relaxed-TLS override during the release.
+
+Both first-boot and automatic installer updates must retain `config/constants/` and `config/catalogues/`: Vite imports the shared JSON constants directly. The automatic updater's stale-config cleanup preserves both directories. `scripts/ci/test-deploy-constants-sync.sh` tests all four sync policies and executes the production cleanup command against synthetic files to prevent recurring missing-module builds. First-boot template fixes require a separately reviewed infrastructure rollout to update existing launch templates; a code-only SSM deployment does not apply Terraform.
+
+ASG maintenance must pass all scaling processes through **one** `--scaling-processes` list. Repeating the option caused AWS CLI to retain only the last process (`InstanceRefresh`), leaving health checks and unhealthy-instance replacement active during deployment. Maintenance now records and restores only the processes it newly suspended; pre-existing suspensions remain unchanged. Failed restoration returns a deployment error and retains ownership metadata for retry instead of reporting success or discarding the active role. Verify the live ASG suspension and restoration state, not just the CLI exit status.
+
+Before writing application files, the deployer waits up to 900 seconds for cloud-init. Terminal cloud-init errors permit guarded code repair only when the boot-finished marker exists and `/opt/oscal` is mounted; incomplete initialization, missing data mounts and timeouts fail explicitly. This does not claim to repair cloud-init or update launch templates. Successful build, application readiness and ALB health remain required before traffic changes. `bash scripts/ci/test-deploy-maintenance-readiness.sh` exercises the actual bootstrap command and ASG CLI argument boundaries, including pre-existing suspension ownership and restoration failures.
+
+SSM deployment, automatic update and first-boot builds run `node scripts/check-node-runtime.mjs` against the root manifest's minimum Node version before installing dependencies. An installed `npm` is not proof of a supported runtime. An incompatible existing runtime fails explicitly; upgrading that host's runtime requires operator approval rather than a broad OS update. The first-boot template now selects Node 24 for hosts without npm, but this template change still needs a separate infrastructure rollout. The 2026-12-08 staging release found Blue still serving with Node 20 despite successful builds. With separate user approval and healthy Green carrying traffic, only Blue's Node package was upgraded to Node 24.23.0, backend dependencies rebuilt, and the actual service executable/version and readiness checked before restoring Blue traffic. The initial unqualified `dnf install nodejs` made no change; an explicit `nodejs-24*` transaction was previewed and upgraded one package. Green was also verified on Node 24.23.0.
 
 The deploy caller needs AWS permissions for `ssm:SendCommand`, `ssm:GetCommandInvocation`, and EC2 instance discovery. Temporary file transfers use `logs/.ssm-deploy/`: allow `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`, and `s3:DeleteObjectVersion` on that object prefix, plus `s3:ListBucketVersions` on the bucket restricted to that prefix. The bucket's configured default encryption applies to staged files; the deployer removes staged objects and their versions on completion. EC2 instances must be SSM-managed, have a working SSM Agent and `AmazonSSMManagedInstanceCore`, and retain their normal logs-bucket permissions.
 
@@ -1967,7 +1977,7 @@ Use a **strict layout** so config is never confused with app code:
     `sudo journalctl -u oscal-reporter.service -n 50 --no-pager`  
   - From repo root, SSH to the instance (e.g. `./scripts/ssh-ec2.sh blue`) and inspect: `systemctl`, `journalctl`, disk, cron, `/opt/oscal/app/backend/public/index.html`, `curl -sf http://127.0.0.1:3020/health/ready`, `curl -sf -o /dev/null http://127.0.0.1:3020/`, and `./scripts/ci/post-deploy-smoke.sh ssh:<ip> 3020`.
 - **502 Bad Gateway / browser-specific Not Found:** Often ASG replaced an instance without a successful frontend build on the new target, or ALB browser User-Agent rules sent Safari/Edge to an unhealthy Blue. Check `./scripts/debug/alb-target-health.sh`; verify both targets healthy on `/health/ready`. Do not enable `alb_browser_user_agent_routing` on production.
-- **SSO missing after instance replacement:** Run `./scripts/deploy-to-ec2.sh --both` so systemd gets `OSCAL_SECRETS_MODE`, `OSCAL_SECRETS_MANAGER_ARN`, and `SESSION_SECRET` drop-in. Run `./scripts/debug/diagnose-okta-on-ec2.sh` (calls `probe-sso-secrets.mjs`). Restore config from `config/default/` if EBS data was empty.
+- **SSO missing after instance replacement:** Run `./scripts/deploy-to-ec2.sh --both` so systemd gets `OSCAL_SECRETS_MODE`, `OSCAL_SECRETS_MANAGER_ARN`, and `SESSION_SECRET` drop-in. Open an SSM shell with `./scripts/ssh-ec2.sh green` or `blue`, then use `scripts/debug/probe-sso-secrets.mjs` on the instance with the production service environment. Restore config from `config/default/` if EBS data was empty.
 - **Backup/restore verification:**  
   On the instance: confirm `sudo crontab -u svc_ams-oscal -l` includes `ec2_automation.sh`, check `/opt/oscal/scripts/ec2_automation.env` for `S3_BUCKET`, and run `/opt/oscal/scripts/ec2_automation.sh` once and confirm S3 objects update under `config/<role>/`. For a **known-good rollback**, restore from `s3://<bucket>/config/default/` (config.default) — see **Golden config.default** under direct EC2 deploy above.
 - **Config wiped after deploy:**  
@@ -2000,7 +2010,7 @@ Use a **strict layout** so config is never confused with app code:
 | `scripts/ci/post-deploy-smoke.sh` | Curl `/`, `/health/ready`, `/health`, optional SSO providers (use `ssh:IP` from laptop). |
 | `scripts/ec2_automation.sh` | Backup to S3; optional sync from `installer/` + build + restart (every N cron runs). Runs from cron on Green by default. |
 | `scripts/reactivate-admin.sh` | Reactivate admin user in `users.json`. Use repo path or pass path; works with `/opt/oscal/data/users.json`. |
-| `scripts/debug/diagnose-okta-on-ec2.sh` | Diagnose SSO on EC2 (`probe-sso-secrets.mjs`, SM env, legacy pass). |
+| `scripts/debug/probe-sso-secrets.mjs` | Probe SSO secret resolution on the instance with the production service environment (also used by the Terraform SSM document). |
 | `scripts/debug/alb-target-health.sh` | Print ALB Green/Blue target health via AWS CLI. |
 | `scripts/debug/backup-config-to-s3.sh` | On-instance backup of config/users to S3 (cron companion). Notes whether **config.default** exists. |
 | `scripts/debug/publish-config-default-to-s3.sh` | Publish golden snapshot to `s3://<bucket>/config/default/` (config.default). |
@@ -2008,7 +2018,6 @@ Use a **strict layout** so config is never confused with app code:
 | `scripts/debug/sync-config-from-s3-newest.sh` | Pull newest shared config from S3 `config/active/` prefixes. |
 | `scripts/lib/oscal-bedrock-apply-from-s3.sh` | Idempotent apply of cross-account Bedrock env from S3 manifest (first-boot, cron, SSM). |
 | `scripts/lib/oscal-bedrock-dropin.sh` | Apply Bedrock systemd drop-in + config (used by deploy-to-ec2.sh over SSH). |
-| `scripts/debug/scp-to-ec2.sh` | Copy a debug script from laptop to Green/Blue via SSH. |
 
 ---
 
@@ -3345,4 +3354,3 @@ Business Hours:       $1,196        $1,956         $760
 Always use [AWS Pricing Calculator](https://calculator.aws/) for precise quotes.
 
 ---
-

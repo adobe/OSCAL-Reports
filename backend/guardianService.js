@@ -11,6 +11,7 @@ import ipaddr from 'ipaddr.js';
 import { createLocalJWKSet, jwtVerify } from 'jose';
 import { validateWithSchema } from './oscalValidatorAJV.js';
 import { getDelegatedToken, retainDelegatedToken } from './auth/delegatedTokens.js';
+import { readGuardianEnvironment } from './guardianSettingsStore.js';
 
 const MAX_SSP_BYTES = 2 * 1024 * 1024;
 const GUARDIAN_HOST = 'guardian.amsgovcloud.com.au';
@@ -32,7 +33,7 @@ function httpsUrl(value) {
   return url;
 }
 
-export function readGuardianIdentityConfig(env = process.env) {
+export function readGuardianIdentityConfig(env = readGuardianEnvironment()) {
   try {
     const issuer = httpsUrl(env.OSCAL_GUARDIAN_ISSUER);
     // Okta org-server tokens must not be repurposed for this custom API.
@@ -50,7 +51,7 @@ export function readGuardianIdentityConfig(env = process.env) {
   }
 }
 
-export function readGuardianConfig(env = process.env) {
+export function readGuardianConfig(env = readGuardianEnvironment()) {
   if (env.OSCAL_GUARDIAN_ENABLED !== 'true') { return null; }
   try {
     const identity = readGuardianIdentityConfig(env);
@@ -111,8 +112,10 @@ export async function resolveKeys(config) {
 
 export function createGuardianService({
   readConfig = readGuardianConfig,
-  readAssessmentIdentity = () => process.env.OSCAL_GUARDIAN_ASSESSMENTS_ENABLED === 'true'
-    ? readGuardianIdentityConfig() : null,
+  readAssessmentIdentity = () => {
+    const env = readGuardianEnvironment();
+    return env.OSCAL_GUARDIAN_ASSESSMENTS_ENABLED === 'true' ? readGuardianIdentityConfig(env) : null;
+  },
   keys = resolveKeys,
   request = publicHttpsRequest,
   validateSsp = validateWithSchema,

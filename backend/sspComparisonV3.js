@@ -1,6 +1,8 @@
 /**
  * Copyright 2025 Adobe. All rights reserved.
  * Copyright (c) 2025 Mukesh Kesharwani
+ * Concept: Mukesh Kesharwani
+ * Contact: mukesh.kesharwani@adobe.com
  *
  * Licensed under the MIT License. See LICENSE file for details.
  */
@@ -116,6 +118,8 @@ export function compareWithExistingSSP(catalogControls, existingSSP, catalogData
         apiResponseData: existingControl.apiResponseData || null,
         apiDataHistory: existingControl.apiDataHistory || [],
         riskRating: existingControl.riskRating || '',
+        residualRisk: existingControl.residualRisk || '',
+        justification: existingControl.justification || '',
         frameworks: existingControl.frameworks || '',
         compensatingControls: existingControl.compensatingControls || '',
         exceptions: existingControl.exceptions || '',
@@ -226,6 +230,8 @@ export function extractControlsFromSSP(sspData) {
       let apiResponseData = null;
       let apiDataHistory = [];
       let riskRating = '';
+      let residualRisk = '';
+      let justification = '';
       let frameworks = '';
       let compensatingControls = '';
       let exceptions = '';
@@ -283,6 +289,10 @@ export function extractControlsFromSSP(sspData) {
             }
           } else if (prop.name === 'risk-rating') {
             riskRating = prop.value || '';
+          } else if (prop.name === 'residual-risk') {
+            residualRisk = prop.value || '';
+          } else if (prop.name === 'justification') {
+            justification = prop.value || '';
           } else if (prop.name === 'frameworks') {
             frameworks = prop.value || '';
           } else if (prop.name === 'compensating-controls') {
@@ -330,6 +340,8 @@ export function extractControlsFromSSP(sspData) {
         apiResponseData: apiResponseData || req.apiResponseData || null,
         apiDataHistory: apiDataHistory || req.apiDataHistory || [],
         riskRating: riskRating || req.riskRating || '',
+        residualRisk: residualRisk || req.residualRisk || '',
+        justification: justification || req.justification || '',
         frameworks: frameworks || req.frameworks || '',
         compensatingControls: compensatingControls || req.compensatingControls || '',
         exceptions: exceptions || req.exceptions || ''
@@ -667,6 +679,8 @@ const IMPLEMENTATION_PROP_NAMES = new Set([
   'api-response-data',
   'api-data-history',
   'risk-rating',
+  'residual-risk',
+  'justification',
   'frameworks',
   'compensating-controls',
   'exceptions',

@@ -1,6 +1,8 @@
 /**
  * Copyright 2025 Adobe. All rights reserved.
  * Copyright (c) 2025 Mukesh Kesharwani
+ * Concept: Mukesh Kesharwani
+ * Contact: mukesh.kesharwani@adobe.com
  *
  * Licensed under the MIT License. See LICENSE file for details.
  */
@@ -199,7 +201,7 @@ function ExportButtons({ onExportSSP, onExportSAR, onExportExcel, onExportPDF, l
               </span>
             </label>
 
-            <label className="checkbox-label" title="Flag custom fields not defined in OSCAL schema. Helps identify non-standard extensions and ensure strict compliance.">
+            <label className="checkbox-label" title="Exclude custom system and control properties from OSCAL JSON export. This is not a lossless backup.">
               <input
                 type="checkbox"
                 checked={validationOptions.additionalProperties}
@@ -211,6 +213,14 @@ function ExportButtons({ onExportSSP, onExportSAR, onExportExcel, onExportPDF, l
               </span>
             </label>
           </div>
+
+          {validationOptions.additionalProperties && (
+            <p role="alert" className="warning-message">
+              No Additional Properties excludes custom fields from OSCAL JSON export, including risk justification,
+              inherent and residual risk, compensating controls, exceptions and review dates.
+              Leave it unchecked to preserve these fields when reimporting. This export is not a lossless backup.
+            </p>
+          )}
 
           <button
             className={`btn validation-btn ${validatorReady ? 'btn-info' : 'btn-warning'}`}
@@ -380,4 +390,3 @@ function ExportButtons({ onExportSSP, onExportSAR, onExportExcel, onExportPDF, l
 }
 
 export default ExportButtons;
-

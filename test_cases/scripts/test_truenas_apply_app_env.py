@@ -34,8 +34,9 @@ class ParseEnvFile(unittest.TestCase):
         self.assertEqual(sorted(skipped), ["OSCAL_GENERIC_OIDC_CLIENT_SECRET", "PATH"])
 
     def test_every_name_in_the_template_is_accepted(self):
-        names = [line.split("=", 1)[0].lstrip("# ").strip() for line in open(SCRIPT.parent.parent / ".env.docker.example")
-                 if line.lstrip("# ").startswith("OSCAL_")]
+        with open(SCRIPT.parent.parent / ".env.docker.example", encoding="utf-8") as f:
+            names = [line.split("=", 1)[0].lstrip("# ").strip() for line in f
+                     if line.lstrip("# ").startswith("OSCAL_")]
         self.assertIn("OSCAL_GUARDIAN_GENERIC_SSO_MAX_TOKEN_AGE_SECONDS", names)
         for name in names:
             values, skipped = tool.parse_env_text(f"{name}=value-1" if not name.endswith("TARGETS_JSON") else f"{name}=[]")

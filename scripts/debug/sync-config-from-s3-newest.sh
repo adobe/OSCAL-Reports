@@ -10,9 +10,9 @@
 #   sudo bash /opt/oscal/scripts/debug/sync-config-from-s3-newest.sh
 #   sudo bash /opt/oscal/scripts/debug/sync-config-from-s3-newest.sh --dry-run
 #
-# From laptop (via scp-to-ec2):
-#   ./scripts/debug/scp-to-ec2.sh blue scripts/debug/sync-config-from-s3-newest.sh /tmp/
-#   ./scripts/ssh-ec2.sh blue 'sudo bash /tmp/sync-config-from-s3-newest.sh'
+# From laptop: open an SSM shell, then run the installed helper on the instance:
+#   ./scripts/ssh-ec2.sh blue
+#   sudo bash /opt/oscal/scripts/debug/sync-config-from-s3-newest.sh --dry-run
 
 set -euo pipefail
 

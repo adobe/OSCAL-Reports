@@ -93,7 +93,11 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     try:
-        values, skipped = parse_env_text(open(args.env_file).read()) if os.path.exists(args.env_file) or not args.dns else ({}, [])
+        if os.path.exists(args.env_file) or not args.dns:
+            with open(args.env_file) as env_file:
+                values, skipped = parse_env_text(env_file.read())
+        else:
+            values, skipped = ({}, [])
         dns_servers = parse_dns_servers(args.dns) if args.dns else None
     except (OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)

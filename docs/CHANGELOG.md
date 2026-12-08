@@ -1,4 +1,76 @@
+<!-- Concept: Mukesh Kesharwani; Contact: mukesh.kesharwani@adobe.com -->
+
 # Changelog
+
+## [2.1.4] - 2026-12-08
+
+### Changed
+- Performed some cleanup and bug fixes
+## [2.1.3] - 2026-12-08
+
+### Changed
+- The filed mappings for JSON Data is corrected
+## [Unreleased]
+
+### Added
+- Platform Admins can view and update deployment-specific Guardian assessment
+  fetch settings in the Guardian Agent API and Information Catalogue Store
+  tab. Validated, persistent GUI overrides show their effective source and take
+  precedence over environment defaults without rewriting deployment files.
+  Includes structured target rows, provider dropdowns, bounded token age,
+  reset-to-defaults, runtime identity/scope wiring and regression coverage.
+
+### Fixed
+- Automatically scan Guardian assessment run pages, including empty pages with
+  continuations, in batches of at most 365 new unique runs per click. Sort each
+  batch newest-first across months/time zones and append later batches without
+  reordering previous ones. Buffer unused page records, including final-page
+  leftovers. Preserve resumable partial results on failure or the secondary
+  100-page safety boundary; detect repeated cursors and mark incomplete lists.
+  Rename the settings tab and both its loading/loaded headings consistently.
+- Accept multiline strings during SSP export whitespace validation, eliminating
+  false warning/error floods without removing internal line breaks or Markdown.
+  Production endpoint regressions cover common and Unicode line endings,
+  boundary trimming, empty placeholders and export/reimport preservation.
+- Calculate export integrity hashes only after metadata and its properties array
+  have been initialized. Fresh exports without existing metadata properties no
+  longer produce a false modification warning when reimported. Regression tests
+  cover both supported document layouts, existing hashes, strict/normal exports
+  and detection of subsequent content edits.
+- Preserve risk justification and residual risk on SSP import, catalogue
+  comparison, baseline export preparation, normal OSCAL JSON export and database
+  export sync. Multiline Markdown remains in justification, not consumer notes.
+- All three control editors display lowercase and title-case risk values
+  consistently; new dropdown selections use lowercase without rewriting
+  untouched values. The standard editor now exposes Justification.
+- Warn when **No Additional Properties** deliberately excludes custom fields.
+  Strict export semantics are unchanged and are tested separately from normal
+  risk-field round-trip preservation.
+
+## [2.1.2] - 2026-11-21
+
+### Changed
+- Fixed 30000ms timeout error.
+## [2.1.1] - 2026-11-13
+
+Release summary: Guardian Agent integration completed, with defined rules for which data wins when Okta and Cloudflare both assessed the same control, plus test, CodeQL and script fixes.
+
+### Added
+- **Two-provider merge rules (Guardian side, deployed).** When Okta and Cloudflare both assessed a control, applying the assessment now follows fixed rules (see [GUARDIAN_ASSESSMENTS.md](GUARDIAN_ASSESSMENTS.md), "Two providers"):
+  - **Implementation Status:** the worst *assessed* result wins (not implemented, then ineffective, then partially effective, then effective). Not Assessed never beats an assessed status. Not Applicable from Guardian is never written; the report's own value wins.
+  - **Evidence Location and Testing Method:** amended with both providers (labelled sections or lines, Okta first); applying a provider again replaces only its own part.
+  - **Testing Frequency, Last Test Date:** last applied wins. The assessment history is appended.
+  - Additional Notes, consumer guidance and control type are never changed.
+- **Testing Method wording** now names the target, cell and run (no storage path).
+- **Real-data check** (`test_cases/e2e/guardian-real-cache.mjs`) asserts the rules above for controls assessed by both providers, in both token shapes.
+
+### Changed
+- `scripts/bump_version.sh` is executable again; the 42 shell and Python scripts that lost the executable bit in a merge on `Main` were restored.
+- Test helper `test_cases/scripts/run-all-tests.sh` and `test_cases/backend/package.json` use Jest 30's `--testPathPatterns` (the old `--testPathPattern` made four checks fail), and its changelog check now requires an entry for the current version instead of the long-gone `1.6.5`.
+- Documentation refreshed to 2.1.1: version markers, release process (safe bump options) and the documentation index.
+
+### Fixed
+- Guardian status and data conflicts: a control assessed by two providers no longer ends with whichever provider was applied last.
 
 ## [2.1.0] - 2026-11-13
 
@@ -13,6 +85,8 @@ Release summary: Guardian Agent integration completed and fixes for the Docker i
 - Default seeds and examples carry no deployment-specific host (see 1.9.0 entries).
 
 ### Fixed
+- **`npm ci` failed in `backend/` after merging `Main`.** `backend/package.json` listed the development dependency `nodemon` (re-added by a Dependabot bump on `Main`) but `backend/package-lock.json` did not, so `npm ci` (used by the Docker build and CI) stopped with "package.json and package-lock.json are not in sync". `nodemon` is not used (`npm run dev` uses `node --watch`; it was removed in 1.9.0), so the line is removed again. `Main` has the same mismatch. The SBOM was regenerated for the merged dependency set.
+- **CodeQL "useless assignment to local variable" (6 findings).** Removed dead assignments with no behaviour change: the unused `aiAttempted` flag in the control suggestion engine (2 places), the always-overwritten initial values of `errorMessage` in the two connection-test error handlers in `backend/server.js`, `definitions` in the OSCAL AJV validator, and `current` in the real-cache end-to-end check.
 - **Guardian page had no footer or navigation.** The Guardian Agent assessment page was rendered on its own, without the standard application layout, so it had no footer, no application header (title and the Settings button for administrators) and no way to leave it except "Skip Guardian and continue loading report". It now uses the same layout, header and footer, and has a **Start Over** button that asks for confirmation and returns to the start page (nothing has been applied to the report, and saved Guardian revisions stay in the browser).
 - **Signing-key fetch problems are named.** When OSCAL could not verify the Authentik token because the SSO host resolved to a private address (DNS rewriting) or could not be reached, the log said only `token_rejected` and the page "sign-in no longer valid". The log now says `jwks_host_not_public` or `jwks_unreachable` and the page explains the cause and the fix. The TrueNAS helper gained `--dns`, and `docker-compose.yml` has a commented `dns:` example. Found on the NAS, where the host's resolvers returned `10.100.3.74` for the SSO host; the app now uses the LAN resolver and the key fetch passes.
 - **Test toolchain (twice).** `scripts/bump_version.sh` ran `npm audit fix --force` for the 2.0.0 and 2.1.0 bumps and downgraded the backend dev dependency Jest from 30 to 25 (breaking `@jest/globals`) and rewrote `backend/package-lock.json`. Jest 30 and the lockfile are restored, and **the script now runs the plain `npm audit fix` by default; `--force` is opt-in with `BUMP_VERSION_AUDIT_FORCE=1`.** Production dependencies were not affected (identical to 1.9.0), so the published 2.0.0 image is unaffected. To change only version metadata, run it as `BUMP_VERSION_SKIP_DEPENDENCY_UPDATES=1 BUMP_VERSION_SKIP_BEST_PRACTICES=1 BUMP_VERSION_SKIP_GIT_OPERATIONS=1 ./scripts/bump_version.sh set X.Y.Z "message"` and answer `y` at the prompt.

@@ -11,6 +11,7 @@ import { getIdpIdentity } from './auth/idpIdentity.js';
 import { GENERIC_OIDC_PROVIDER_ID, genericSsoUrlsFromIssuer } from './auth/genericOidc.js';
 import { addIntegrityHash } from './integrityService.js';
 import { createHash } from 'node:crypto';
+import { readGuardianEnvironment } from './guardianSettingsStore.js';
 
 export const GUARDIAN_PREVIEW_BYTES = 16 * 1024 * 1024;
 const identifier = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value);
@@ -30,7 +31,7 @@ const GENERIC_PROBLEM = 'the Generic SSO issuer, client ID or scope (OSCAL_GENER
   'OSCAL_GUARDIAN_GENERIC_SSO_SCOPE) is missing or invalid';
 const keepProblem = (error, fallback) => (error?.code === 'guardian_assessments_unavailable' ? error : unavailable(fallback));
 
-export function readGuardianAssessmentConfig(env = process.env) {
+export function readGuardianAssessmentConfig(env = readGuardianEnvironment()) {
   if (env.OSCAL_GUARDIAN_ASSESSMENTS_ENABLED !== 'true') { return null; }
   try {
     // Okta identity settings are optional when only the Generic SSO (Authentik) path is configured.
@@ -92,7 +93,7 @@ export function readGuardianAssessmentConfig(env = process.env) {
 
 // Generic SSO members of an IdP group whose name CONTAINS one of these phrases (case-insensitive) may use
 // Guardian as privileged operators. Guardian still applies its own target grants.
-export function privilegedGroups(env = process.env) {
+export function privilegedGroups(env = readGuardianEnvironment()) {
   return (env.OSCAL_GUARDIAN_PRIVILEGED_GROUPS || 'Platform Admin').split(',').map(group => group.trim()).filter(Boolean);
 }
 
@@ -101,7 +102,7 @@ const matchingGroups = (groups, phrases) => {
   return groups.filter(group => typeof group === 'string' && wanted.some(phrase => group.toLowerCase().includes(phrase)));
 };
 
-export function privilegedIdentity(session, env = process.env) {
+export function privilegedIdentity(session, env = readGuardianEnvironment()) {
   const identity = getIdpIdentity(session);
   if (identity?.provider !== GENERIC_OIDC_PROVIDER_ID) { return null; }
   const matched = matchingGroups(identity.groups, privilegedGroups(env));
@@ -110,7 +111,7 @@ export function privilegedIdentity(session, env = process.env) {
 
 // Authentik (Generic SSO) access-token contract. Every value comes from owner-approved configuration;
 // nothing is defaulted, and any missing or malformed value disables the path (fail closed).
-export function readGenericSsoConfig(env = process.env) {
+export function readGenericSsoConfig(env = readGuardianEnvironment()) {
   // The shared OSCAL_GENERIC_SSO_* settings drive sign-in too; the Guardian-specific names are optional overrides.
   const issuer = env.OSCAL_GUARDIAN_GENERIC_SSO_ISSUER || env.OSCAL_GENERIC_SSO_ISSUER;
   if (!issuer) { return null; }
@@ -145,7 +146,7 @@ function genericSsoRejection(error, reason) {
 
 // Guardian rejects an access token issued more than this long ago, or whose own lifetime (exp - iat) is longer
 // (its contract: max token age 600 s, owner-raisable up to 3600 s).
-export function genericMaxTokenAgeSeconds(env = process.env) {
+export function genericMaxTokenAgeSeconds(env = readGuardianEnvironment()) {
   const value = Number(env.OSCAL_GUARDIAN_GENERIC_SSO_MAX_TOKEN_AGE_SECONDS);
   return Number.isInteger(value) && value >= 60 && value <= 3600 ? value : 600;
 }
@@ -287,6 +288,10 @@ export function createGuardianAssessmentService({
       return response.data;
     } catch (error) {
       if (error instanceof GuardianError) { throw error; }
+      if (['ECONNABORTED', 'ETIMEDOUT'].includes(error.code)) {
+        throw new GuardianError(504, 'guardian_assessment_timeout',
+          'Guardian did not respond within 30 seconds. No report changes were applied. Try preview again; if it persists, ask the Guardian administrator to check the assessment API logs.');
+      }
       throw new GuardianError(502, 'guardian_assessment_unavailable', 'Guardian could not be reached. No report changes were applied.');
     }
   }

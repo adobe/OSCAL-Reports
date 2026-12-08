@@ -1,6 +1,8 @@
 /**
  * Copyright 2025 Adobe. All rights reserved.
  * Copyright (c) 2025 Mukesh Kesharwani
+ * Concept: Mukesh Kesharwani
+ * Contact: mukesh.kesharwani@adobe.com
  *
  * Licensed under the MIT License. See LICENSE file for details.
  */
@@ -416,30 +418,30 @@ function ControlEditModal({ control, onClose, onSave, allControls = [], organiza
                   <div className="form-group">
                     <label>Inherent Risk Level</label>
                     <select
-                      value={editedControl.riskRating || ''}
+                      value={String(editedControl.riskRating || '').toLowerCase()}
                       onChange={(e) => handleChange('riskRating', e.target.value)}
                       className="form-control"
                     >
                       <option value="">Select risk level...</option>
-                      <option value="Low">Low</option>
-                      <option value="Medium">Medium</option>
-                      <option value="High">High</option>
-                      <option value="Critical">Critical</option>
+                      <option value="low">Low</option>
+                      <option value="medium">Medium</option>
+                      <option value="high">High</option>
+                      <option value="critical">Critical</option>
                     </select>
                   </div>
 
                   <div className="form-group">
                     <label>Residual Risk</label>
                     <select
-                      value={editedControl.residualRisk || ''}
+                      value={String(editedControl.residualRisk || '').toLowerCase()}
                       onChange={(e) => handleChange('residualRisk', e.target.value)}
                       className="form-control"
                     >
                       <option value="">Select risk level...</option>
-                      <option value="Low">Low</option>
-                      <option value="Medium">Medium</option>
-                      <option value="High">High</option>
-                      <option value="Critical">Critical</option>
+                      <option value="low">Low</option>
+                      <option value="medium">Medium</option>
+                      <option value="high">High</option>
+                      <option value="critical">Critical</option>
                     </select>
                   </div>
                 </div>
@@ -499,4 +501,3 @@ function ControlEditModal({ control, onClose, onSave, allControls = [], organiza
 }
 
 export default ControlEditModal;
-

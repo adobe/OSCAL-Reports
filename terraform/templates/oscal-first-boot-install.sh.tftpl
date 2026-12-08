@@ -2,6 +2,8 @@
 # Copyright (c) 2025 Mukesh Kesharwani
 #
 # Licensed under the MIT License. See LICENSE file for details.
+# Concept: Mukesh Kesharwani
+# Contact: mukesh.kesharwani@adobe.com
 
 # First-boot installer sync + frontend build when SPA is missing (ASG replacement before deploy).
 APP="/opt/oscal/app"
@@ -28,7 +30,7 @@ if [ -f "$INDEX" ] && [ -s "$INDEX" ]; then
 else
   command -v aws >/dev/null 2>&1 || dnf install -y awscli 2>/dev/null || yum install -y awscli 2>/dev/null || true
   command -v npm >/dev/null 2>&1 || {
-    curl -fsSL https://rpm.nodesource.com/setup_20.x | bash -
+    curl -fsSL https://rpm.nodesource.com/setup_24.x | bash -
     dnf install -y nodejs 2>/dev/null || yum install -y nodejs 2>/dev/null
   }
 
@@ -38,12 +40,20 @@ else
   if ! sudo -u ec2-user env AWS_DEFAULT_REGION="${aws_region}" aws s3 sync \
     "s3://${s3_bucket}/${installer_prefix}/" "$APP/" --delete --region "${aws_region}" \
     --exclude 'node_modules/**' --exclude '.git/**' --exclude 'config/**' \
-    --include 'config/catalogues/**' --exclude 'terraform/**' \
+    --exclude '.env' --exclude '.env.*' --exclude '*/.env' --exclude '*/.env.*' \
+    --exclude '.claude/**' --exclude '*/.claude/**' \
+    --exclude '.cursor/**' --exclude '*/.cursor/**' \
+    --exclude '.codex/**' --exclude '*/.codex/**' \
+    --exclude '.vscode/**' --exclude '.scout/**' \
+    --exclude '.DS_Store' --exclude '*/.DS_Store' \
+    --exclude 'test-results/**' --exclude '.playwright-mcp/**' \
+    --include 'config/catalogues/**' --include 'config/constants/**' --exclude 'terraform/**' \
     --exclude 'frontend/dist/**' --exclude 'backend/public/**'; then
     echo "oscal-first-boot: S3 sync failed (deploy may be required)" >&2
   elif ! sudo -u ec2-user bash -c "set -e
     export PATH=/usr/bin:/usr/local/bin:\$PATH
     cd '$APP'
+    node scripts/check-node-runtime.mjs || exit 1
     npm install --no-audit --no-fund
     (cd backend && npm install --no-audit --no-fund)
     (cd frontend && npm install --no-audit --no-fund && npm run build)
