@@ -1,6 +1,8 @@
 /**
  * Copyright 2025 Adobe. All rights reserved.
  * Copyright (c) 2025 Mukesh Kesharwani
+ * Concept: Mukesh Kesharwani
+ * Contact: mukesh.kesharwani@adobe.com
  *
  * Licensed under the MIT License. See LICENSE file for details.
  */
@@ -132,9 +134,6 @@ export function addIntegrityHash(oscalData) {
     console.log('📊 OSCAL data structure:', oscalData ? 'exists' : 'missing');
     console.log('📊 Has system-security-plan:', !!oscalData?.['system-security-plan']);
     
-    const hash = calculateIntegrityHash(oscalData);
-    console.log('✅ Hash calculated:', hash.substring(0, 16) + '...');
-    
     // Ensure metadata structure exists
     let metadata;
     if (oscalData['system-security-plan']) {
@@ -175,6 +174,10 @@ export function addIntegrityHash(oscalData) {
     if (beforeFilter !== afterFilter) {
       console.log(`🧹 Removed ${beforeFilter - afterFilter} existing integrity properties`);
     }
+
+    // Include the initialized metadata/props containers that remain during verification.
+    const hash = calculateIntegrityHash(oscalData);
+    console.log('✅ Hash calculated:', hash.substring(0, 16) + '...');
     
     // Add new integrity hash property
     const hashProp = {

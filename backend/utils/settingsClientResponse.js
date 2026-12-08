@@ -5,6 +5,7 @@
  * Build client-safe settings responses for GET/POST /api/settings endpoints.
  */
 import { applyDatabaseEnvOverrides } from '../configManager.js';
+import { getGuardianSettingsSnapshot } from '../guardianSettings.js';
 import {
   applyRoleBasedConfigRedaction,
   maskSensitiveConfigForClient,
@@ -18,6 +19,9 @@ import {
  */
 export function buildAdminSettingsResponse(rawConfig, user) {
   const config = JSON.parse(JSON.stringify(rawConfig));
+  config.guardianSettings = getGuardianSettingsSnapshot(config.guardianConfig || {});
+  config.guardianConfig = config.guardianSettings.overrides;
+  delete config.guardianSettings.overrides;
   if (config.aiConfig) {
     if (!config.aiConfig.awsRegion || !String(config.aiConfig.awsRegion).trim()) {
       config.aiConfig.awsRegion = 'us-east-1';

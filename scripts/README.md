@@ -13,7 +13,8 @@ Run everything from the **repository root**. Terraform-dependent scripts read
 AWS credentials from Pass via `terraform/run-with-aws-pass.sh` and derive
 instance IPs from the selected Terraform workspace. `deploy-to-ec2.sh` uses
 SSM Run Command and temporary S3 staging for automated deployment; no SSH key
-is needed for that path. `ssh-ec2.sh` remains a separate interactive SSH tool.
+is needed for that path. Despite its historical name, `ssh-ec2.sh` also uses
+keyless SSM Session Manager for interactive access, not SSH.
 
 ## Layout
 
@@ -27,7 +28,7 @@ is needed for that path. `ssh-ec2.sh` remains a separate interactive SSH tool.
 | Script | Purpose |
 |--------|---------|
 | [`deploy-to-ec2.sh`](deploy-to-ec2.sh) | Full deploy to Green/Blue: `--update-s3` publishes the repo (including `config/constants/` and `config/catalogues/`); the deploy then syncs the snapshot, builds/restarts through SSM Run Command, and checks readiness. `--both` is passive-first and wakes a stopped passive ASG. |
-| [`ssh-ec2.sh`](ssh-ec2.sh) | Interactive SSH to Green/Blue using Terraform-derived IPs and the separate SSH key entry. Not used by automated deployment. |
+| [`ssh-ec2.sh`](ssh-ec2.sh) | Interactive SSM shell to Green/Blue using current ASG membership. No SSH key or port 22; `list` shows online targets and `green svc` / `blue svc` opens a service-user shell. Not used by automated deployment. |
 | [`ec2_automation.sh`](ec2_automation.sh) | On-instance cron: backup config/users to S3; optional installer sync + build + restart. |
 | [`reactivate-admin.sh`](reactivate-admin.sh) | Reactivate an admin user in `users.json` (repo or `/opt/oscal/data/users.json`). |
 | [`oscal-staggered-ami-refresh.sh`](oscal-staggered-ami-refresh.sh) | Staggered ASG AMI refresh with health gating between roles. |
@@ -60,12 +61,11 @@ See [CONFIG_AND_USER_MIGRATION.md](../docs/CONFIG_AND_USER_MIGRATION.md#user-con
 
 Diagnostics and operator tools. The deploy script copies the on-instance
 helpers from the S3 installer snapshot and invokes remote deploy operations via
-SSM. Other diagnostics run locally through AWS APIs or use the separate SSH
+SSM. Other diagnostics run locally through AWS APIs or use the separate connection
 helper; check each script's usage before moving it.
 
 | Script | Purpose |
 |--------|---------|
-| `diagnose-okta-on-ec2.sh` | Diagnose SSO/Okta on EC2 (SM env, config, systemd, legacy pass); calls `probe-sso-secrets.mjs`. |
 | `diagnose-splunk-uf-on-ec2.sh` | Diagnose the Splunk Universal Forwarder on EC2. |
 | `probe-sso-secrets.mjs` | Resolve SSO client secrets under the production env (also invoked by the Terraform SSM document). |
 | `alb-target-health.sh` | Print ALB Green/Blue target health via AWS CLI. |
@@ -75,7 +75,6 @@ helper; check each script's usage before moving it.
 | `publish-config-default-to-s3.sh` | Publish the golden config/users snapshot to `s3://<bucket>/config/default/`. |
 | `restore-config-from-s3-default.sh` | Restore `/opt/oscal/data` from the golden snapshot (fast rollback). |
 | `sync-config-from-s3-newest.sh` | Pull the newest shared config from S3 (`config/active|green|blue`). |
-| `scp-to-ec2.sh` | Copy a debug script from the laptop to Green/Blue over SSH. |
 | `repair-ec2-config-from-backups.mjs` | Break-glass: rebuild `config.json` from local backups and repoint `_sm`. |
 | `update-pass-credential.sh` | Interactive Pass entry management (list/add/delete; credentials read from stdin, never written to disk). |
 
@@ -90,6 +89,7 @@ Run the deployment script test suite from the repo root:
 Run the keyless SSM transport, passive-ASG wake, and maintenance-readiness tests:
 
 ```bash
+node --test test_cases/scripts/ssh-ssm-connect.test.mjs
 bash scripts/ci/test-deploy-ssm-transport.sh
 bash scripts/ci/test-deploy-passive-wake.sh
 bash scripts/ci/test-deploy-constants-sync.sh
@@ -97,6 +97,40 @@ bash scripts/ci/test-deploy-maintenance-readiness.sh
 ```
 
 Shell scripts are lint-checked in CI via `.github/workflows/shell-validation.yml`.
+
+## Interactive EC2 access (SSM, no SSH key)
+
+Run `./scripts/ssh-ec2.sh green` or `./scripts/ssh-ec2.sh blue`. Use `list` to
+check available targets without opening a session; `--help` requires no credentials.
+The helper reads AWS API credentials from exported variables or `AWS_PASS_ENTRY`
+(default `AWS/AMS_4403-STG`), never from the retired SSH-key vault entry.
+
+Install the AWS CLI, Terraform and Session Manager plugin locally. The helper
+reads ASG names directly from `terraform output` under `TERRAFORM_DIR` (default
+`terraform/envs/aws4403`), then selects a current ASG member whose SSM agent
+is Online. `AWS_REGION` / `AWS_DEFAULT_REGION` override the Terraform region.
+ASG lifecycle Standby does not prevent an otherwise Online SSM session.
+It does not invoke the Terraform wrapper, rewrite tfvars, change traffic routing or fall
+back to SSH. AWS credentials need STS, ASG describe, SSM instance-information and
+Session Manager permissions; the instance needs a working SSM agent, IAM role
+and SSM endpoint connectivity. Existing IAM/session policies remain authoritative.
+
+If the selected role has no Online instance, the helper reports current SSM status
+and waits for launch/registration rather than immediately failing. If live desired
+capacity is zero **and** Terraform identifies that role as passive in active-passive
+mode, it asks before setting that ASG's desired capacity to one (EC2 charges apply).
+Answer `y` to wake it, or decline to leave capacity unchanged. EOF also declines.
+Waking requires `autoscaling:SetDesiredCapacity`; a denied wake stops the connection.
+The active role is never automatically scaled, and `list` never wakes or waits.
+Polling defaults to a 900-second delay budget with 15-second intervals; override
+`OSCAL_STANDBY_MAX_WAIT_SECONDS` and `OSCAL_STANDBY_POLL_SECONDS` if needed. API-call
+time is additional. Persistent failure reports a timeout with the observed status.
+
+The default session uses the account's Session Manager shell/user preferences.
+Append `svc` for the existing service-user environment (`svc_ams-oscal`, overridden
+with `OSCAL_SVC_USER`); this uses `AWS-StartInteractiveCommand` and requires that
+document to be allowed and the session user to have sudo permission. Run commands
+inside the SSM shell.
 
 ## More documentation
 

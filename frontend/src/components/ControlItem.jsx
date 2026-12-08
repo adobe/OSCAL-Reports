@@ -1,6 +1,8 @@
 /**
  * Copyright 2025 Adobe. All rights reserved.
  * Copyright (c) 2025 Mukesh Kesharwani
+ * Concept: Mukesh Kesharwani
+ * Contact: mukesh.kesharwani@adobe.com
  *
  * Licensed under the MIT License. See LICENSE file for details.
  */
@@ -579,7 +581,7 @@ function ControlItem({ control, isExpanded, onToggle, onUpdate, allControls = []
                     <select
                       id={`riskRating-${control.id}`}
                       className="form-control"
-                      value={control.riskRating || ''}
+                      value={String(control.riskRating || '').toLowerCase()}
                       onChange={(e) => onUpdate(control.id, 'riskRating', e.target.value)}
                     >
                       <option value="">Not Set</option>
@@ -595,7 +597,7 @@ function ControlItem({ control, isExpanded, onToggle, onUpdate, allControls = []
                     <select
                       id={`residualRisk-${control.id}`}
                       className="form-control"
-                      value={control.residualRisk || ''}
+                      value={String(control.residualRisk || '').toLowerCase()}
                       onChange={(e) => onUpdate(control.id, 'residualRisk', e.target.value)}
                     >
                       <option value="">Not Set</option>
@@ -628,6 +630,17 @@ function ControlItem({ control, isExpanded, onToggle, onUpdate, allControls = []
                     placeholder="Approved exceptions from the control requirement..."
                     value={control.exceptions || ''}
                     onChange={(e) => onUpdate(control.id, 'exceptions', e.target.value)}
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor={`justification-${control.id}`}>Justification</label>
+                  <textarea
+                    id={`justification-${control.id}`}
+                    className="form-control"
+                    rows="2"
+                    placeholder="Justification for exceptions or control selection..."
+                    value={control.justification || ''}
+                    onChange={(e) => onUpdate(control.id, 'justification', e.target.value)}
                   />
                 </div>
               </>
@@ -664,4 +677,3 @@ function ControlItem({ control, isExpanded, onToggle, onUpdate, allControls = []
 }
 
 export default ControlItem;
-

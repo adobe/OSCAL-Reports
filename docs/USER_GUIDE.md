@@ -1,13 +1,16 @@
+<!-- Concept: Mukesh Kesharwani; Contact: mukesh.kesharwani@adobe.com -->
+
 # OSCAL Report Generator - User Guide
 
 ## Table of Contents
 
 1. [Getting Started](#getting-started)
-2. [Control Management](#control-management)
-3. [Testing & Evidence Section](#testing--evidence-section)
-4. [Assessment Fields](#assessment-fields)
-5. [Exporting Reports](#exporting-reports)
-6. [Best Practices](#best-practices)
+2. [Guardian Deployment Settings](#guardian-deployment-settings)
+3. [Control Management](#control-management)
+4. [Testing & Evidence Section](#testing--evidence-section)
+5. [Assessment Fields](#assessment-fields)
+6. [Exporting Reports](#exporting-reports)
+7. [Best Practices](#best-practices)
 
 ## Getting Started
 
@@ -26,6 +29,37 @@ Different roles have different permissions:
 - **Editor**: Can edit most fields, create controls
 - **Assessor**: Can edit all fields including Testing Method and Testing Objective
 - **Admin**: Full access to all features
+
+## Guardian Deployment Settings
+
+In the Guardian assessment workflow, **Load assessment runs** loads up to
+**365 unique runs per click** (not a 365-day filter). Each batch is newest-first;
+**Load more runs** appends the next batch below earlier batches without
+reordering them. Page leftovers are retained, so the boundary does not skip
+runs. Storage order determines which runs belong to each batch.
+
+Platform Admins can open **Platform Settings > Guardian Agent API and Information
+Catalogue Store > Guardian Assessment Fetch** to view current settings and
+configure the Guardian deployment for their geography.
+
+The form shows each value's current source and provides endpoint/identity fields,
+one-value-per-line host/group/scope lists, bounded token-age input and structured
+assessment targets with provider dropdowns. Use the values approved by the
+Guardian and identity-provider administrators; the GUI does not change their
+deployments, scopes or grants.
+
+**Save Settings** validates on the server and persists changes in the existing
+application configuration. Saved Guardian overrides take precedence over
+environment defaults and take effect on subsequent requests. Invalid input is
+rejected without changing saved settings. Environment and deployment YAML files
+are not rewritten.
+
+**Use deployment defaults**, then **Save Settings**, removes GUI overrides.
+To turn fetch off regardless of the defaults, uncheck **Enable Guardian
+assessment fetch** and save instead. No passwords or tokens belong in these
+fields. After identity, scope or lifetime changes, sign out and in again.
+See [Guardian configuration](GUARDIAN_ASSESSMENTS.md#configure-from-platform-settings)
+for inheritance, shared Okta identity settings, security restrictions and rollback.
 
 ## Control Management
 
@@ -240,10 +274,21 @@ The application supports multiple export formats:
    - Check validation options if desired
    - Select which aspects to validate
    - Click "Validate OSCAL" to check before export
+   - Leave **No Additional Properties** unchecked for a report you intend to
+     reimport. Selecting it deliberately excludes custom system and control
+     properties, including risk fields, compensating controls, exceptions,
+     ownership, evidence/testing properties and review dates. The app displays
+     an exclusion warning; this mode is not a lossless backup.
 
 4. **Download**
    - File downloads automatically
    - Check your browser's download folder
+
+SSP export preserves internal line breaks, indentation and Markdown in narrative
+fields while trimming whitespace at the beginning and end. Valid multiline text
+does not produce whitespace warnings. If an older backend floods the terminal
+with these warnings, update/restart it before exporting again; do not remove line
+breaks from your report to work around the warnings.
 
 ### When to Use Each Export
 
@@ -253,6 +298,50 @@ The application supports multiple export formats:
 | SAR (OSCAL) | Assessment results | Auditors, assessors, compliance teams |
 | Excel | Collaboration, review | Business stakeholders, reviewers |
 | PDF | Presentations, reports | Management, external auditors |
+
+### File integrity checks
+
+OSCAL JSON exports include a SHA-256 checksum. On Load Existing Report, the app
+compares it with the imported content and warns if they differ. Metadata and its
+properties array are initialized before calculating the checksum, so a newly
+exported report verifies even when the source had no metadata properties.
+
+The checksum ignores JSON formatting, object-key order and the checksum/timestamp
+properties themselves. It is not a digital signature: someone who edits the
+content and recalculates the checksum can produce a matching file. Re-exporting
+also calculates a new checksum for the current content. The app checks the
+imported snapshot; edits made to the disk file after loading require reimport.
+
+An older export affected by the missing-properties bug may show a false warning.
+Review a trusted source and re-export it with the updated backend; existing valid
+checksums remain compatible. This fix does not modify reports already on disk.
+
+### Risk field persistence and compatibility
+
+For **Ineffective** and **Not Implemented** controls, the Risk & Compliance tab
+in the modal and CCM editor displays **Justification**, **Inherent Risk Level**
+and **Residual Risk**. The standard control editor exposes the same fields in
+its risk section.
+
+Normal OSCAL JSON import, catalogue comparison, baseline edits and export retain
+`justification`, `risk-rating` and `residual-risk` properties, together with
+compensating controls and exceptions. Multiline Markdown justification is
+preserved; it is not copied into Notes/Remarks or consumer guidance. Database
+export sync also stores the risk fields when database integration is enabled.
+
+All three editors accept lowercase and title-case risk levels (for example
+`medium`/`Medium` and `low`/`Low`) and show the same readable labels. Changing a
+risk dropdown stores its new value in lowercase. Saving another field does not
+rewrite the casing of an untouched risk value.
+
+After updating the application, restart the backend and restart the development
+frontend, or rebuild the production frontend through your normal release
+process. Refresh the browser and **load the original repaired report again**
+through Load Existing Report and catalogue selection; an already-loaded editor
+may still contain the old importer result. Check the seven affected controls
+before exporting with **No Additional Properties** unchecked. If an older export
+already omitted these properties, reloading that export cannot recover them;
+use the original report or a backup containing the values.
 
 ## Best Practices
 

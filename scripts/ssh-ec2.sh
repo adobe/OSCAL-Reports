@@ -3,108 +3,159 @@
 # Copyright (c) 2025 Mukesh Kesharwani
 #
 # Licensed under the MIT License. See LICENSE file for details.
+# Concept: Mukesh Kesharwani
+# Contact: mukesh.kesharwani@adobe.com
 
-# SSH wrapper to connect to OSCAL EC2 instances (Green, Blue).
-# Uses: Pass for SSH key (default AWS/OSCAL-AWS4403-SSH via ec2-common); Terraform run-with-aws-pass.sh for IPs.
-#
-# Usage from your laptop (run from repo root):
-#   ./scripts/ssh-ec2.sh green     # SSH to OSCAL Green (app port 3020)
-#   ./scripts/ssh-ec2.sh blue      # SSH to OSCAL Blue (app port 3020)
-#   ./scripts/ssh-ec2.sh blue svc  # Interactive shell as svc_ams-oscal (pass, app user)
-#   ./scripts/ssh-ec2.sh list      # Show IPs and example ssh commands (no connect)
-#   ./scripts/ssh-ec2.sh            # Show usage and list
-#
-# Env: SSH_USER=ec2-user (default), AWS_PASS_SSH_ENTRY (default AWS/OSCAL-AWS4403-SSH), TERRAFORM_DIR
+# Historical filename retained: connections use native SSM, never SSH or an SSH key.
+# Like GuardianAgent/scripts/ssm_connect.sh, connect to a current SSM Online member.
 
-set -e
+set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# Prefer AWS4403 state for Terraform IPs unless TERRAFORM_DIR is already set (matches deploy-to-ec2 default).
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 export TERRAFORM_DIR="${TERRAFORM_DIR:-$REPO_ROOT/terraform/envs/aws4403}"
-RUN_WITH_AWS_PASS="${RUN_WITH_AWS_PASS:-$REPO_ROOT/terraform/run-with-aws-pass.sh}"
 SVC_USER="${OSCAL_SVC_USER:-svc_ams-oscal}"
 # shellcheck source=./lib/ec2-common.sh disable=SC1091
 source "$SCRIPT_DIR/lib/ec2-common.sh"
-SSH_USER="${SSH_USER:-ec2-user}"
 
-resolve_ssh_key
-[ ! -x "$RUN_WITH_AWS_PASS" ] && {
-  echo "Error: $RUN_WITH_AWS_PASS not found or not executable (chmod +x terraform/run-with-aws-pass.sh)." >&2
-  exit 1
-}
+die() { echo "Error: $*" >&2; exit 1; }
 
-do_list() {
-  local green blue
-  green=$(get_terraform_oscal_ip green)
-  blue=$(get_terraform_oscal_ip blue)
-  echo "EC2 instances (from Terraform):"
-  echo "  Green (OSCAL, port ${OSCAL_APP_PORT:-3020}): ${green:-<not set>}"
-  echo "  Blue  (OSCAL, port ${OSCAL_APP_PORT:-3020}): ${blue:-<not set>}"
-  echo ""
-  echo "SSH from this wrapper:"
-  echo "  $0 green"
-  echo "  $0 blue"
-  echo "  $0 green svc   # login shell as $SVC_USER (pass vault)"
-  echo "  $0 blue svc"
-  echo ""
-  echo "Raw ssh (with key from Pass):"
-  [ -n "$green" ] && echo "  ssh -i \$(pass show $PASS_ENTRY) -o StrictHostKeyChecking=accept-new ${SSH_USER}@${green}"
-  [ -n "$blue"  ] && echo "  ssh -i \$(pass show $PASS_ENTRY) -o StrictHostKeyChecking=accept-new ${SSH_USER}@${blue}"
-}
+usage() {
+  cat <<EOF
+Usage: $0 <green|blue> [svc]
+       $0 list
 
-do_ssh() {
-  local name=$1
-  local ip=$2
-  if [ -z "$ip" ]; then
-    echo "Error: No IP for $name. Run: $0 list" >&2
-    exit 1
-  fi
-  echo "Connecting to $name at $ip (user: $SSH_USER)..."
-  exec ssh -i "$SSH_KEY" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 "${SSH_USER}@${ip}" "${@:3}"
-}
+Open a keyless AWS SSM Session Manager shell (no SSH key or port 22).
+  green / blue  Connect to an SSM Online member of that role's ASG.
+  svc           Run an interactive shell as $SVC_USER via SSM (requires sudo).
+  list          Show available instance IDs; do not start a session.
 
-do_ssh_svc() {
-  local name=$1
-  local ip=$2
-  if [ -z "$ip" ]; then
-    echo "Error: No IP for $name. Run: $0 list" >&2
-    exit 1
-  fi
-  echo "Connecting to $name at $ip → interactive shell as $SVC_USER (home: $SVC_HOME)..."
-  exec ssh -t -i "$SSH_KEY" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 "${SSH_USER}@${ip}" \
-    "exec sudo -u ${SVC_USER} env HOME=${SVC_HOME} PASSWORD_STORE_DIR=${SVC_HOME}/.password-store PATH=/usr/local/bin:/usr/bin:/bin bash -l"
+Requires: aws CLI, terraform, session-manager-plugin (connections only).
+AWS API credentials: exported AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY, or
+pass entry AWS_PASS_ENTRY (default AWS/AMS_4403-STG). No SSH vault entry is used.
+Region: AWS_REGION, AWS_DEFAULT_REGION, then Terraform aws_region (us-east-1 fallback).
+State directory: TERRAFORM_DIR (default terraform/envs/aws4403).
+If the passive ASG is scaled to zero, confirmation is required to wake it.
+Readiness wait: OSCAL_STANDBY_MAX_WAIT_SECONDS (900), OSCAL_STANDBY_POLL_SECONDS (15).
+EOF
 }
 
 case "${1:-}" in
-  green)
-    if [ "${2:-}" = "svc" ]; then
-      do_ssh_svc "Green (OSCAL)" "$(get_terraform_oscal_ip green)"
-    else
-      do_ssh "Green (OSCAL)" "$(get_terraform_oscal_ip green)" "${@:2}"
-    fi
+  -h|--help|"") usage; exit 0 ;;
+  green|blue)
+    [[ $# -le 2 && ( $# -eq 1 || "${2:-}" == svc ) ]] || { usage >&2; exit 1; }
     ;;
-  blue)
-    if [ "${2:-}" = "svc" ]; then
-      do_ssh_svc "Blue (OSCAL)" "$(get_terraform_oscal_ip blue)"
-    else
-      do_ssh "Blue (OSCAL)" "$(get_terraform_oscal_ip blue)" "${@:2}"
-    fi
-    ;;
-  list)
-    do_list
-    ;;
-  -h|--help|"")
-    echo "Usage: $0 <green|blue> [ssh-args...]"
-    echo "       $0 <green|blue> svc   # interactive shell as $SVC_USER"
-    echo "       $0 list   # show IPs and ssh commands"
-    echo ""
-    echo "SSH to the OSCAL EC2 hosts (Green, Blue). AI is via AWS Bedrock."
-    echo "Requires: pass ($PASS_ENTRY), terraform/run-with-aws-pass.sh (for IPs)."
-    echo ""
-    do_list
-    ;;
-  *)
-    echo "Error: Unknown target '${1}'. Use: green, blue, or list" >&2
-    exit 1
-    ;;
+  list) [[ $# -eq 1 ]] || { usage >&2; exit 1; } ;;
+  *) usage >&2; exit 1 ;;
 esac
+
+command -v aws >/dev/null 2>&1 || die "AWS CLI is required."
+command -v terraform >/dev/null 2>&1 || die "Terraform is required to read ASG outputs."
+if [[ "$1" != list ]]; then
+  command -v session-manager-plugin >/dev/null 2>&1 ||
+    die "session-manager-plugin is required (brew install --cask session-manager-plugin)."
+fi
+if [[ "${2:-}" == svc ]]; then
+  [[ "$SVC_USER" =~ ^[a-z_][a-z0-9_-]*$ ]] || die "Invalid OSCAL_SVC_USER."
+fi
+load_aws_from_pass || die "Unable to load AWS API credentials from $AWS_PASS_ENTRY."
+[[ -n "${AWS_ACCESS_KEY_ID:-}" && -n "${AWS_SECRET_ACCESS_KEY:-}" ]] ||
+  die "Incomplete AWS API credentials in $AWS_PASS_ENTRY."
+export AWS_PAGER=""
+REGION="${AWS_REGION:-${AWS_DEFAULT_REGION:-}}"
+if [[ -z "$REGION" ]]; then
+  REGION="$(terraform -chdir="$TERRAFORM_DIR" output -raw aws_region 2>/dev/null)" || REGION="us-east-1"
+fi
+[[ -n "$REGION" && "$REGION" != null && "$REGION" != None ]] || die "Could not resolve AWS region."
+export AWS_REGION="$REGION" AWS_DEFAULT_REGION="$REGION"
+aws sts get-caller-identity --region "$REGION" >/dev/null ||
+  die "AWS STS validation failed; refresh AWS credentials ($AWS_PASS_ENTRY)."
+
+# Read outputs directly: run-with-aws-pass.sh also rewrites tfvars and is not read-only.
+resolve_asg() {
+  local role="$1" asg
+  asg="$(terraform -chdir="$TERRAFORM_DIR" output -raw "oscal_${role}_autoscaling_group_name")" ||
+    die "Could not read the $role ASG from Terraform ($TERRAFORM_DIR)."
+  [[ -n "$asg" && "$asg" != null && "$asg" != None ]] || die "No ASG configured for $role."
+  printf '%s' "$asg"
+}
+
+# SSM does not require the ASG lifecycle to be InService: Online members in
+# Standby or a launch hook are useful troubleshooting targets too.
+resolve_instance() {
+  local role="$1" asg="$2" ids id ping
+  ids="$(aws autoscaling describe-auto-scaling-groups --region "$REGION" \
+    --auto-scaling-group-names "$asg" \
+    --query 'AutoScalingGroups[0].Instances[].InstanceId' --output text)" ||
+    die "Could not query the $role ASG. Check AWS permissions and region."
+  if [[ -z "$ids" || "$ids" == None ]]; then
+    echo "$role: no current members in ASG $asg." >&2
+    return 0
+  fi
+  for id in $ids; do
+    [[ "$id" =~ ^i-([0-9a-f]{8}|[0-9a-f]{17})$ ]] || die "Invalid instance ID returned for $role."
+    ping="$(aws ssm describe-instance-information --region "$REGION" \
+      --filters "Key=InstanceIds,Values=$id" \
+      --query 'InstanceInformationList[0].PingStatus' --output text)" ||
+      die "Could not check SSM status for $id. Check ssm:DescribeInstanceInformation permission."
+    if [[ "$ping" == Online ]]; then
+      printf '%s' "$id"
+      return 0
+    fi
+    echo "$role: $id SSM status: ${ping:-not registered}." >&2
+  done
+  return 0
+}
+
+if [[ "$1" == list ]]; then
+  echo "SSM Online instances (region $REGION):"
+  for role in green blue; do
+    asg="$(resolve_asg "$role")" || exit 1
+    instance="$(resolve_instance "$role" "$asg")" || exit 1
+    printf '  %s: %s\n' "$role" "${instance:-<none; standby stopped or SSM not Online>}"
+  done
+  exit 0
+fi
+
+max_wait="${OSCAL_STANDBY_MAX_WAIT_SECONDS:-900}"
+poll="${OSCAL_STANDBY_POLL_SECONDS:-15}"
+[[ "$max_wait" =~ ^[1-9][0-9]{0,3}$ && "$poll" =~ ^[1-9][0-9]{0,3}$ ]] ||
+  die "Readiness wait and poll seconds must be positive integers (at most 9999)."
+[[ "$poll" -le "$max_wait" ]] || die "Poll seconds must not exceed the readiness wait."
+asg="$(resolve_asg "$1")" || exit 1
+instance="$(resolve_instance "$1" "$asg")" || exit 1
+if [[ -z "$instance" ]]; then
+  desired="$(aws autoscaling describe-auto-scaling-groups --region "$REGION" \
+    --auto-scaling-group-names "$asg" --query 'AutoScalingGroups[0].DesiredCapacity' --output text)" ||
+    die "Could not read desired capacity for $asg."
+  [[ "$desired" =~ ^[0-9]+$ ]] || die "ASG $asg was not found in region $REGION."
+  if [[ "$desired" == 0 ]]; then
+    mode="$(terraform -chdir="$TERRAFORM_DIR" output -raw oscal_traffic_mode)" || die "Could not read traffic mode."
+    passive="$(terraform -chdir="$TERRAFORM_DIR" output -raw oscal_passive_role)" || die "Could not read passive role."
+    [[ "$mode" == active_passive && "$passive" == "$1" ]] ||
+      die "$1 is scaled to zero but is not the configured passive role; no capacity changed."
+    printf '%s' "$1 is scaled to zero. Wake passive ASG $asg (desired capacity 1; incurs EC2 cost)? [y/N] " >&2
+    answer=""
+    read -r answer || answer=""
+    [[ "$answer" == y || "$answer" == Y || "$answer" == yes ]] ||
+      die "$1 remains scaled to zero; wake was not confirmed."
+    aws autoscaling set-desired-capacity --auto-scaling-group-name "$asg" \
+      --desired-capacity 1 --honor-cooldown --region "$REGION" || die "Could not wake passive ASG $asg."
+  fi
+  elapsed=0
+  while [[ -z "$instance" && "$elapsed" -lt "$max_wait" ]]; do
+    echo "Waiting for $1 to register SSM Online ($elapsed/$max_wait seconds of polling delay)..." >&2
+    delay="$poll"
+    [[ "$delay" -le $((max_wait - elapsed)) ]] || delay=$((max_wait - elapsed))
+    sleep "$delay"
+    elapsed=$((elapsed + delay))
+    instance="$(resolve_instance "$1" "$asg")" || exit 1
+  done
+fi
+[[ -n "$instance" ]] || die "Timed out waiting for $1 in $asg to become SSM Online. See status above; check the SSM agent, instance IAM role and endpoint connectivity. No SSH fallback was attempted."
+echo "Starting SSM session to $1 ($instance, region $REGION). Exit with exit or Ctrl+D."
+if [[ "${2:-}" == svc ]]; then
+  exec aws ssm start-session --target "$instance" --region "$REGION" \
+    --document-name AWS-StartInteractiveCommand \
+    --parameters "{\"command\":[\"exec sudo -u $SVC_USER env HOME=/home/$SVC_USER PASSWORD_STORE_DIR=/home/$SVC_USER/.password-store PATH=/usr/local/bin:/usr/bin:/bin bash -l\"]}"
+fi
+exec aws ssm start-session --target "$instance" --region "$REGION"

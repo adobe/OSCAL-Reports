@@ -63,6 +63,184 @@ async function openGuardian(page, body = report, name = 'existing.json') {
   await page.getByRole('button', { name: 'Yes, fetch from Guardian' }).click();
 }
 
+const listedRun = (runId, generatedAt) => ({ ...selection, runId, generatedAt, sspUuid: assessment['ssp-uuid'] });
+async function openRunListing(page, respond) {
+  await page.addInitScript(() => {
+    localStorage.setItem('sessionToken', 'test-only-browser-session');
+    localStorage.setItem('user', JSON.stringify({ id: 'run-list-test', username: 'test-only', role: 'Platform Admin' }));
+  });
+  await page.route('**/api/**', async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/guardian/assessments/runs') {
+      expect(url.searchParams.get('provider')).toBe('cloudflare');
+      expect(['TEST_ONLY', 'SECOND_ONLY']).toContain(url.searchParams.get('targetId'));
+      return route.fulfill(await respond(url.searchParams.get('nextToken'), url.searchParams.get('targetId')));
+    }
+    const data = {
+      '/api/auth/session': { valid: true },
+      '/api/settings/runtime': { databaseConfig: { enabled: false } },
+      '/api/guardian/assessments/status': { ready: true, targets: [
+        { ...selection, label: 'TEST ONLY target' },
+        { ...selection, targetId: 'SECOND_ONLY', label: 'Second test target' },
+      ] },
+    }[url.pathname];
+    return route.fulfill({ status: data ? 200 : 404, json: data || { error: 'Test-only route not configured' } });
+  });
+  await openGuardian(page);
+  await page.getByLabel('Authorized target').selectOption('cloudflare/TEST_ONLY');
+  await page.getByRole('button', { name: 'Load assessment runs', exact: true }).click();
+  return page.getByRole('combobox', { name: 'Assessment run', exact: true });
+}
+
+const numberedRuns = count => Array.from({ length: count }, (_, index) =>
+  listedRun(`run-${String(index).padStart(4, '0')}`, new Date(Date.UTC(2025, 0, index + 1)).toISOString()));
+
+test('365-run batches retain page leftovers and append independently sorted batches without fetching beyond the limit', async ({ page }) => {
+  const history = numberedRuns(800);
+  let requests = 0;
+  const selector = await openRunListing(page, token => {
+    requests++;
+    const offset = Number(token || 0);
+    return { json: { runs: history.slice(offset, offset + 200), nextToken: offset + 200 < 800 ? String(offset + 200) : null } };
+  });
+  const options = selector.locator('option');
+  await expect(options).toHaveCount(366);
+  expect(requests).toBe(2);
+  await expect(options.nth(1)).toHaveAttribute('value', 'run-0364');
+  await expect(options.nth(365)).toHaveAttribute('value', 'run-0000');
+
+  await page.getByRole('button', { name: 'Load more runs', exact: true }).click();
+  await expect(options).toHaveCount(731);
+  expect(requests).toBe(4);
+  await expect(options.nth(1)).toHaveAttribute('value', 'run-0364');
+  await expect(options.nth(365)).toHaveAttribute('value', 'run-0000');
+  await expect(options.nth(366)).toHaveAttribute('value', 'run-0729');
+  await expect(options.nth(730)).toHaveAttribute('value', 'run-0365');
+  await expect(page.getByRole('button', { name: 'Load more runs', exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Load more runs', exact: true }).click();
+  await expect(options).toHaveCount(801);
+  expect(requests).toBe(4);
+  await expect(options.nth(731)).toHaveAttribute('value', 'run-0799');
+  await expect(options.nth(800)).toHaveAttribute('value', 'run-0730');
+  await expect.poll(() => options.evaluateAll(items => new Set(items.map(item => item.value)).size)).toBe(801);
+  await expect(page.getByRole('button', { name: 'Load more runs', exact: true })).toHaveCount(0);
+});
+
+test('365-run batches count unique records rather than duplicated rows across pages', async ({ page }) => {
+  const history = numberedRuns(400);
+  let requests = 0;
+  const selector = await openRunListing(page, token => {
+    requests++;
+    return { json: token
+      ? { runs: history.slice(200), nextToken: null }
+      : { runs: [...history.slice(0, 200), ...history.slice(0, 200)], nextToken: 'remaining' } };
+  });
+  await expect(selector.locator('option')).toHaveCount(366);
+  expect(requests).toBe(2);
+  await expect(selector.locator('option').nth(1)).toHaveAttribute('value', 'run-0364');
+  await page.getByRole('button', { name: 'Load more runs', exact: true }).click();
+  await expect(selector.locator('option')).toHaveCount(401);
+  expect(requests).toBe(2);
+});
+
+for (const count of [365, 366]) {
+  test(`365-run boundary preserves the final page with ${count} records and no provider cursor`, async ({ page }) => {
+    const selector = await openRunListing(page, () => ({ json: { runs: numberedRuns(count), nextToken: null } }));
+    await expect(selector.locator('option')).toHaveCount(366);
+    const more = page.getByRole('button', { name: 'Load more runs', exact: true });
+    if (count === 365) await expect(more).toHaveCount(0);
+    else {
+      await more.click();
+      await expect(selector.locator('option')).toHaveCount(367);
+      await expect(selector.locator('option').last()).toHaveAttribute('value', 'run-0365');
+      await expect(more).toHaveCount(0);
+    }
+  });
+}
+
+test('365-run buffers are discarded when changing the authorized target or refreshing the listing', async ({ page }) => {
+  const selector = await openRunListing(page, (token, targetId) => ({ json: {
+    runs: targetId === 'TEST_ONLY' ? numberedRuns(400)
+      : [{ ...listedRun('second-only', '2026-12-08T00:00:00Z'), targetId: 'SECOND_ONLY' }],
+    nextToken: null,
+  } }));
+  await expect(selector.locator('option')).toHaveCount(366);
+  await page.getByRole('button', { name: 'Load assessment runs', exact: true }).click();
+  await expect(selector.locator('option')).toHaveCount(366);
+  await page.getByLabel('Authorized target').selectOption('cloudflare/SECOND_ONLY');
+  await expect(selector.locator('option')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Load more runs', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Load assessment runs', exact: true }).click();
+  await expect.poll(() => selector.locator('option').evaluateAll(options => options.map(option => option.value)))
+    .toEqual(['', 'second-only']);
+});
+
+test('run listing automatically scans empty pages and sorts December before November across pages', async ({ page }) => {
+  const pages = {
+    first: { runs: [listedRun('nov-new', '2026-11-30T00:00:00Z'), listedRun('nov-old', '2026-11-01T00:00:00Z')], nextToken: 'empty+page/=' },
+    'empty+page/=': { runs: [], nextToken: 'december' },
+    december: { runs: [
+      listedRun('dec-mid', '2026-12-01T00:00:00Z'), listedRun('dec-z', '2026-12-08T00:00:00Z'),
+      listedRun('dec-a', '2026-12-08T11:00:00+11:00'), listedRun('dec-offset', '2026-12-08T10:00:00+11:00'),
+      listedRun('nov-new', '2026-11-30T00:00:00Z'), listedRun('unknown-date', null),
+    ], nextToken: 'trailing-empty' },
+    'trailing-empty': { runs: [], nextToken: null },
+  };
+  const selector = await openRunListing(page, token => ({ json: pages[token ?? 'first'] }));
+  await expect.poll(() => selector.locator('option').evaluateAll(options => options.map(option => option.value)))
+    .toEqual(['', 'dec-a', 'dec-z', 'dec-offset', 'dec-mid', 'nov-new', 'nov-old', 'unknown-date']);
+  await expect(page.getByRole('button', { name: 'Load more runs', exact: true })).toHaveCount(0);
+  await selector.selectOption('dec-a');
+  await expect(selector).toHaveValue('dec-a');
+  await expect(page.getByText('No per-control Guardian assessment runs are available', { exact: false })).toHaveCount(0);
+});
+
+test('run pagination stops repeated cursors instead of looping or claiming the list is complete', async ({ page }) => {
+  let requests = 0;
+  const selector = await openRunListing(page, token => {
+    requests++;
+    return { json: { runs: token ? [] : [listedRun('nov', '2026-11-30T00:00:00Z')], nextToken: 'repeated' } };
+  });
+  await expect(page.getByText(/pagination.*(repeat|progress)/i)).toBeVisible();
+  expect(requests).toBe(2);
+  await expect(selector.locator('option[value="nov"]')).toHaveCount(1);
+});
+
+test('run pagination retains partial results and resumes the failed page when Load more runs is retried', async ({ page }) => {
+  let failed = false;
+  const selector = await openRunListing(page, token => {
+    if (!token) return { json: { runs: [listedRun('nov', '2026-11-30T00:00:00Z')], nextToken: 'december' } };
+    if (!failed) { failed = true; return { status: 503, json: { error: 'Fixture run page unavailable' } }; }
+    return { json: { runs: [listedRun('dec', '2026-12-08T00:00:00Z')], nextToken: null } };
+  });
+  await expect(page.getByText('Fixture run page unavailable', { exact: false })).toBeVisible();
+  await expect(selector.locator('option[value="nov"]')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Load more runs', exact: true }).click();
+  await expect.poll(() => selector.locator('option').evaluateAll(options => options.map(option => option.value)))
+    .toEqual(['', 'nov', 'dec']);
+  await expect(page.getByRole('button', { name: 'Load more runs', exact: true })).toHaveCount(0);
+});
+
+test('run pagination bounds long histories and continues past the scan boundary without losing newer runs', async ({ page }) => {
+  let requests = 0;
+  const selector = await openRunListing(page, token => {
+    requests++;
+    const offset = Number(token || 0);
+    return { json: {
+      runs: offset === 0 ? [listedRun('nov', '2026-11-30T00:00:00Z')]
+        : offset === 100 ? [listedRun('dec', '2026-12-08T00:00:00Z')] : [],
+      nextToken: offset < 100 ? String(offset + 1) : null,
+    } };
+  });
+  await expect(page.getByText(/newer runs may still be on later pages/i)).toBeVisible();
+  expect(requests).toBe(100);
+  await page.getByRole('button', { name: 'Load more runs', exact: true }).click();
+  await expect.poll(() => selector.locator('option').evaluateAll(options => options.map(option => option.value)))
+    .toEqual(['', 'nov', 'dec']);
+  expect(requests).toBe(101);
+});
+
 test('mocked consumer contract: selects the supplied report, previews, persists a separate revision and populates the editor', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('sessionToken', 'test-only-browser-session');
@@ -308,7 +486,7 @@ const targets = [
   { provider: 'okta', targetId: 'OK_T', label: 'Okta test', control: 'ism-0002', status: 'Ineffective', normalized: 'ineffective' },
 ];
 
-async function mockGuardian(page, uuid, outputs) {
+async function mockGuardian(page, uuid, outputs, { beforePreview, previewError } = {}) {
   await page.addInitScript(() => {
     localStorage.setItem('sessionToken', 'test-only-browser-session');
     localStorage.setItem('user', JSON.stringify({ id: 'guardian-multi-test', username: 'test-only', role: 'platform_admin' }));
@@ -338,6 +516,8 @@ async function mockGuardian(page, uuid, outputs) {
         break;
       }
       case '/api/guardian/assessments/preview': {
+        if (beforePreview) { await beforePreview(); }
+        if (previewError) { return route.fulfill({ status: 504, json: previewError }); }
         const body = route.request().postDataJSON();
         const out = structuredClone(body.ssp);
         const rowsOut = out['system-security-plan']['control-implementation']['implemented-requirements'];
@@ -381,6 +561,62 @@ async function applyProvider(page, index) {
 
 const propValue = (output, controlId, name) => output['system-security-plan']['control-implementation']['implemented-requirements']
   .find(row => row['control-id'] === controlId)?.props?.find(prop => prop.name === name)?.value;
+
+test('a preview can complete after 30 seconds even with an unrelated saved revision', async ({ page }) => {
+  const first = '55555555-5555-4555-8555-555555555555';
+  const second = '66666666-6666-4666-8666-666666666666';
+  await mockGuardian(page, first, []);
+  await openGuardian(page, smallReport(first));
+  await applyProvider(page, 0);
+  await page.reload();
+  let release, started;
+  const pending = new Promise(resolve => { release = resolve; });
+  const requested = new Promise(resolve => { started = resolve; });
+  await mockGuardian(page, second, [], { beforePreview: async () => { started(); await pending; } });
+  await openGuardian(page, smallReport(second));
+  await expect(page.getByText('This does not prevent previewing', { exact: false })).toBeVisible();
+  await page.getByLabel('Authorized target').selectOption('cloudflare/CF_T');
+  await page.getByRole('button', { name: 'Load assessment runs', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Assessment run', exact: true }).selectOption('run-cloudflare');
+  await page.getByRole('button', { name: 'Fetch Guardian assessment', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Read-only control assessments' })).toBeVisible();
+  await page.clock.install();
+  // XHR's native network timeout is not controlled by the JavaScript clock.
+  await page.evaluate(() => {
+    const send = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.send = function (...args) {
+      window.guardianRequestTimeout = this.timeout;
+      return send.apply(this, args);
+    };
+  });
+  await page.getByRole('button', { name: 'Preview control changes', exact: true }).click();
+  await requested;
+  try {
+    expect(await page.evaluate(() => window.guardianRequestTimeout)).toBe(90000);
+    await page.clock.fastForward(31000);
+    await expect(page.getByRole('button', { name: 'Preview control changes', exact: true })).toBeDisabled();
+  } finally { release(); }
+  await expect(page.getByRole('heading', { name: 'Review 1 control changes' })).toBeVisible();
+  await expect(page.getByText('timed out', { exact: false })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Continue with saved Guardian revision' })).toHaveCount(0);
+});
+
+test('a backend preview timeout is shown and leaves confirmation unavailable', async ({ page }) => {
+  const uuid = '77777777-7777-4777-8777-777777777777';
+  const outputs = [];
+  const error = 'Guardian did not respond within 30 seconds. No report changes were applied. Try preview again.';
+  await mockGuardian(page, uuid, outputs, { previewError: { code: 'guardian_assessment_timeout', error } });
+  await openGuardian(page, smallReport(uuid));
+  await page.getByLabel('Authorized target').selectOption('cloudflare/CF_T');
+  await page.getByRole('button', { name: 'Load assessment runs', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Assessment run', exact: true }).selectOption('run-cloudflare');
+  await page.getByRole('button', { name: 'Fetch Guardian assessment', exact: true }).click();
+  await page.getByRole('button', { name: 'Preview control changes', exact: true }).click();
+  await expect(page.getByRole('status')).toHaveText(error);
+  await expect(page.getByRole('button', { name: 'Preview control changes', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Confirm and populate new report revision', exact: true })).toHaveCount(0);
+  expect(outputs).toHaveLength(0);
+});
 
 test('a second provider is added to the first revision instead of replacing it', async ({ page }) => {
   const uuid = '11111111-1111-4111-8111-111111111111';

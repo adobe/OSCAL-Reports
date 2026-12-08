@@ -1,14 +1,17 @@
 /**
  * Copyright 2025 Adobe. All rights reserved.
  * Copyright (c) 2025 Mukesh Kesharwani
+ * Concept: Mukesh Kesharwani
+ * Contact: mukesh.kesharwani@adobe.com
  *
  * Licensed under the MIT License. See LICENSE file for details.
  */
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axios from '../utils/safeAxios.js';
 import { useAuth } from '../contexts/AuthContext';
 import { buildAuthenticatedJsonHeaders } from '../utils/authenticatedFetch.js';
 import './Settings.css';
+import GuardianSettings from './GuardianSettings.jsx';
 
 function Settings() {
   const { canEditSettings, getAuthConfig, logout } = useAuth();
@@ -29,6 +32,10 @@ function Settings() {
   const [saveMessage, setSaveMessage] = useState('');
   const [verificationStatus, setVerificationStatus] = useState(null);
   const [lastSaved, setLastSaved] = useState(null);
+  const [guardianSettings, setGuardianSettings] = useState(null);
+  const [guardianOverrides, setGuardianOverrides] = useState({});
+  const [loadFailed, setLoadFailed] = useState(false);
+  const guardianForm = useRef(null);
   
   const isReadOnly = !canEditSettings();
 
@@ -42,6 +49,9 @@ function Settings() {
     try {
       const settingsRes = await axios.get('/api/settings', getAuthConfig());
       const config = settingsRes.data;
+      setLoadFailed(false);
+      setGuardianSettings(config.guardianSettings || null);
+      setGuardianOverrides(config.guardianConfig || {});
 
       if (config.apiGateways) {
         setGateways(config.apiGateways);
@@ -54,8 +64,8 @@ function Settings() {
       console.log('✅ Settings loaded from server');
     } catch (error) {
       console.error('Error loading settings from server:', error);
-      setSaveMessage('⚠️ Could not load settings from server. Using defaults.');
-      setTimeout(() => setSaveMessage(''), 3000);
+      setLoadFailed(true);
+      setSaveMessage('Could not load current settings. Reopen this tab before saving; no settings were changed.');
     } finally {
       setIsLoading(false);
     }
@@ -77,6 +87,7 @@ function Settings() {
       setTimeout(() => setSaveMessage(''), 4000);
       return;
     }
+    if (loadFailed || (guardianForm.current && !guardianForm.current.reportValidity())) return;
     
     setIsSaving(true);
     setSaveMessage('');
@@ -101,15 +112,11 @@ function Settings() {
 
       const config = {
         apiGateways: gateways,
+        ...(guardianSettings ? { guardianConfig: guardianOverrides } : {}),
       };
-      
-      console.log('💾 Saving settings - apiGateways only');
-      console.log('💾 Full config being sent:', JSON.stringify(config, null, 2));
       
       const response = await axios.post('/api/settings', config, getAuthConfig());
       
-      console.log('✅ Save response:', response.data);
-      console.log('✅ Saved config from server:', response.data.config);
       
       if (response.data.success) {
         // Handle verification status
@@ -153,7 +160,8 @@ function Settings() {
         setSaveMessage('❌ Your session has expired or you are not logged in. Logging out…');
         logout();
       } else {
-        setSaveMessage(`❌ Error: ${error.response?.data?.error || error.message}`);
+        const details = error.response?.data?.details;
+        setSaveMessage(`Error: ${Array.isArray(details) ? details.join(' ') : error.response?.data?.error || error.message}`);
       }
     } finally {
       setIsSaving(false);
@@ -224,7 +232,7 @@ function Settings() {
     return (
       <div className="settings-container">
         <div className="settings-header">
-          <h2>🌐 API Gateways and Information Catalogue Store</h2>
+          <h2>🌐 Guardian Agent API and Information Catalogue Store</h2>
           <p className="settings-subtitle">Loading settings from server...</p>
           <p className="settings-subtitle" style={{ fontSize: '0.85rem', color: '#d97706', marginTop: '0.5rem', fontWeight: '500' }}>
             🔒 <strong>Administrator Access Only:</strong> This page can only be modified by the platform Administrator
@@ -240,7 +248,7 @@ function Settings() {
   return (
     <div className="settings-container">
       <div className="settings-header">
-        <h2>🌐 API Gateways and Information Catalogue Store</h2>
+        <h2>🌐 Guardian Agent API and Information Catalogue Store</h2>
         <p className="settings-subtitle">Configure AWS and Azure API Gateway endpoints for automated control monitoring. Use <strong>Test Connection</strong> with the URL in the form (no save required); save when you want to persist settings.</p>
         <p className="settings-subtitle" style={{ fontSize: '0.85rem', color: '#718096', marginTop: '0.5rem' }}>
           💾 <strong>Server-side storage:</strong> Settings are saved on the server and persist across deployments
@@ -263,7 +271,7 @@ function Settings() {
       </div>
 
       {saveMessage && (
-        <div className={`save-message ${saveMessage.includes('✅') ? 'success' : saveMessage.includes('🔄') ? 'info' : 'error'}`}>
+        <div role={saveMessage.includes('✅') ? 'status' : 'alert'} className={`save-message ${saveMessage.includes('✅') ? 'success' : saveMessage.includes('🔄') ? 'info' : 'error'}`}>
           {saveMessage}
         </div>
       )}
@@ -443,13 +451,18 @@ function Settings() {
           </div>
         </div>
 
+        {guardianSettings && <GuardianSettings
+          snapshot={guardianSettings} overrides={guardianOverrides} onChange={setGuardianOverrides}
+          disabled={isReadOnly || isSaving || loadFailed} formRef={guardianForm}
+        />}
+
         {/* Save Button */}
         <div className="settings-section">
           <div className="save-section">
             <button 
               className="btn-primary btn-large" 
               onClick={handleSave}
-              disabled={isSaving || isTestingGateway || isReadOnly}
+              disabled={isSaving || isTestingGateway || isReadOnly || loadFailed}
             >
               {isSaving ? '⏳ Saving...' : (isReadOnly ? '🔒 Read-Only (Admin Access Required)' : '💾 Save Settings')}
             </button>
@@ -485,4 +498,3 @@ function Settings() {
 }
 
 export default Settings;
-

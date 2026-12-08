@@ -1,5 +1,56 @@
+<!-- Concept: Mukesh Kesharwani; Contact: mukesh.kesharwani@adobe.com -->
+
 # Changelog
 
+## [2.1.4] - 2026-12-08
+
+### Changed
+- Performed some cleanup and bug fixes
+## [2.1.3] - 2026-12-08
+
+### Changed
+- The filed mappings for JSON Data is corrected
+## [Unreleased]
+
+### Added
+- Platform Admins can view and update deployment-specific Guardian assessment
+  fetch settings in the Guardian Agent API and Information Catalogue Store
+  tab. Validated, persistent GUI overrides show their effective source and take
+  precedence over environment defaults without rewriting deployment files.
+  Includes structured target rows, provider dropdowns, bounded token age,
+  reset-to-defaults, runtime identity/scope wiring and regression coverage.
+
+### Fixed
+- Automatically scan Guardian assessment run pages, including empty pages with
+  continuations, in batches of at most 365 new unique runs per click. Sort each
+  batch newest-first across months/time zones and append later batches without
+  reordering previous ones. Buffer unused page records, including final-page
+  leftovers. Preserve resumable partial results on failure or the secondary
+  100-page safety boundary; detect repeated cursors and mark incomplete lists.
+  Rename the settings tab and both its loading/loaded headings consistently.
+- Accept multiline strings during SSP export whitespace validation, eliminating
+  false warning/error floods without removing internal line breaks or Markdown.
+  Production endpoint regressions cover common and Unicode line endings,
+  boundary trimming, empty placeholders and export/reimport preservation.
+- Calculate export integrity hashes only after metadata and its properties array
+  have been initialized. Fresh exports without existing metadata properties no
+  longer produce a false modification warning when reimported. Regression tests
+  cover both supported document layouts, existing hashes, strict/normal exports
+  and detection of subsequent content edits.
+- Preserve risk justification and residual risk on SSP import, catalogue
+  comparison, baseline export preparation, normal OSCAL JSON export and database
+  export sync. Multiline Markdown remains in justification, not consumer notes.
+- All three control editors display lowercase and title-case risk values
+  consistently; new dropdown selections use lowercase without rewriting
+  untouched values. The standard editor now exposes Justification.
+- Warn when **No Additional Properties** deliberately excludes custom fields.
+  Strict export semantics are unchanged and are tested separately from normal
+  risk-field round-trip preservation.
+
+## [2.1.2] - 2026-11-21
+
+### Changed
+- Fixed 30000ms timeout error.
 ## [2.1.1] - 2026-11-13
 
 Release summary: Guardian Agent integration completed, with defined rules for which data wins when Okta and Cloudflare both assessed the same control, plus test, CodeQL and script fixes.

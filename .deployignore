@@ -27,7 +27,16 @@ node_modules/
 *.swp
 *.swo
 .DS_Store
+**/.DS_Store
 .cursor/
+.claude/
+.codex/
+**/.cursor/
+**/.claude/
+**/.codex/
+.scout/
+test-results/
+.playwright-mcp/
 
 # Documentation (if not needed in production)
 docs/
@@ -41,6 +50,10 @@ tmp/
 temp/
 
 # Environment files
+.env
+.env.*
+**/.env
+**/.env.*
 .env.test
 .env.development
 .env.local
@@ -50,4 +63,3 @@ temp/
 .travis.yml
 .circleci/
 azure-pipelines.yml
-

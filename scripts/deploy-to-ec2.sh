@@ -112,6 +112,21 @@ DEPLOY_S3_SYNC_EXCLUDES=(
   'node_modules/**'
   '.git/**'
   '.cursor/**'
+  '.claude/**'
+  '.codex/**'
+  '*/.cursor/**'
+  '*/.claude/**'
+  '*/.codex/**'
+  '.env'
+  '.env.*'
+  '*/.env'
+  '*/.env.*'
+  '.vscode/**'
+  '.scout/**'
+  '.DS_Store'
+  '*/.DS_Store'
+  'test-results/**'
+  '.playwright-mcp/**'
   '.githooks/**'
   '.validation/**'
   '.github/**'
@@ -458,6 +473,11 @@ deploy_one() {
   port="${OSCAL_APP_PORT:-3020}"
   print_info "Deploying to $role at $ip (port $port)..."
 
+  print_info "Waiting for instance bootstrap before writing application files..."
+  if ! deploy_maintenance_wait_instance_bootstrap "$ip" "$key" "$SSH_USER"; then
+    print_error "Instance bootstrap is not safe for deployment on $role ($ip)."
+    return 1
+  fi
   deploy_one__set_instance_maintenance_flag "$ip" "$key" on
   # shellcheck disable=SC2064
   trap "deploy_one__set_instance_maintenance_flag '$ip' '$key' off" RETURN
@@ -600,6 +620,21 @@ aws s3 sync "s3://${BUCKET}/installer/" "${APP}/" --delete --region "$REGION" \
   --exclude 'node_modules/**' \
   --exclude '.git/**' \
   --exclude '.cursor/**' \
+  --exclude '.claude/**' \
+  --exclude '.codex/**' \
+  --exclude '*/.cursor/**' \
+  --exclude '*/.claude/**' \
+  --exclude '*/.codex/**' \
+  --exclude '.env' \
+  --exclude '.env.*' \
+  --exclude '*/.env' \
+  --exclude '*/.env.*' \
+  --exclude '.vscode/**' \
+  --exclude '.scout/**' \
+  --exclude '.DS_Store' \
+  --exclude '*/.DS_Store' \
+  --exclude 'test-results/**' \
+  --exclude '.playwright-mcp/**' \
   --exclude '.githooks/**' \
   --exclude '.validation/**' \
   --exclude '.github/**' \
@@ -843,6 +878,7 @@ POSTCONFIGSYNC
       sudo dnf install -y nodejs 2>/dev/null || sudo yum install -y nodejs 2>/dev/null
     }
     cd $REMOTE_APP
+    node scripts/check-node-runtime.mjs || exit 1
     npm install --no-audit --no-fund
     cd backend && npm install --no-audit --no-fund && cd ..
     cd frontend && npm install --no-audit --no-fund && npm run build && cd ..
@@ -1140,7 +1176,7 @@ deploy_role_with_maintenance() {
       fi
       if [ "$ready_for_traffic" = "1" ]; then
         print_info "Exiting deploy maintenance for $role..."
-        deploy_maintenance_exit "$role" || true
+        deploy_maintenance_exit "$role" || deploy_rc=$?
       else
         print_warning "Leaving deploy maintenance active for $role (peer carries traffic). Re-run deploy or fix manually, then: deploy_maintenance_exit $role"
         return "$deploy_rc"
@@ -1150,7 +1186,7 @@ deploy_role_with_maintenance() {
       print_warning "Deploy failed for $role; restoring ALB/ASG maintenance state."
     fi
     print_info "Exiting deploy maintenance for $role..."
-    deploy_maintenance_exit "$role" || true
+    deploy_maintenance_exit "$role" || deploy_rc=$?
   fi
 
   return "$deploy_rc"
@@ -1353,7 +1389,7 @@ ALB_USE_HTTPS=$(tf_output -raw alb_use_https 2>/dev/null || echo "true")
 # Results file for post-deploy summary and health status (option 2, 4)
 DEPLOY_RESULTS_FILE=$(mktemp)
 cleanup_deploy_exit() {
-  deploy_maintenance_trap_cleanup 2>/dev/null || true
+  deploy_maintenance_trap_cleanup
   rm -f "$DEPLOY_RESULTS_FILE" 2>/dev/null || true
   ssm_transport_cleanup
 }

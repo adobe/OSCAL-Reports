@@ -13,7 +13,18 @@ import { downloadJsonFile } from '../utils/exportSsp.js';
 import './GuardianAssessment.css';
 
 const MAX_FILE_BYTES = 16 * 1024 * 1024;
-const errorMessage = error => error.response?.data?.error || error.message || 'Guardian request failed.';
+const MAX_RUN_PAGES = 100;
+const MAX_RUNS_PER_LOAD = 365;
+const runTimestamp = run => {
+  const timestamp = Date.parse(run.generatedAt);
+  return Number.isFinite(timestamp) ? timestamp : -Infinity;
+};
+// Allow authorization, the backend's 30s provider call and a large patch transfer to finish first.
+const PREVIEW_TIMEOUT_MS = 90000;
+const errorMessage = error => error.response?.data?.error ||
+  (['ECONNABORTED', 'ETIMEDOUT'].includes(error.code)
+    ? 'The Guardian request timed out. No report changes were applied. Try preview again; if it persists, ask the administrator to check the OSCAL backend and Guardian service logs.'
+    : error.message || 'Guardian request failed.');
 
 // Same locations the report generator reads when it loads an SSP.
 const systemId = report => {
@@ -34,6 +45,7 @@ export default function GuardianAssessment({ initialReport = null, initialFileNa
   const [targetKey, setTargetKey] = useState('');
   const [runs, setRuns] = useState([]);
   const [nextToken, setNextToken] = useState(null);
+  const [pendingRuns, setPendingRuns] = useState([]);
   const [runId, setRunId] = useState('');
   const [result, setResult] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -48,6 +60,7 @@ export default function GuardianAssessment({ initialReport = null, initialFileNa
   const scrollToSaved = useRef(false);
   const savedRef = useRef(null);
   const target = status?.targets?.find(item => `${item.provider}/${item.targetId}` === targetKey);
+  const hasMoreRuns = Boolean(nextToken) || pendingRuns.length > 0;
   const selection = target && { provider: target.provider, targetId: target.targetId, runId };
   // The saved revision belongs to this report when it was built on it, or is the file that was loaded.
   const continuing = Boolean(saved && (report === saved.ssp ||
@@ -144,15 +157,47 @@ export default function GuardianAssessment({ initialReport = null, initialFileNa
     setResult(null);
     setRunId('');
     setConfirmed(false);
+    if (!append) { setRuns([]); setNextToken(null); setPendingRuns([]); }
     await perform(async current => {
-      const { data } = await axios.get('/api/guardian/assessments/runs', {
-        ...getAuthConfig(), params: { provider: target.provider, targetId: target.targetId,
-          ...(append ? { nextToken } : {}) },
-      });
-      if (current()) {
-        setRuns(previous => append ? [...previous, ...data.runs] : data.runs);
-        setNextToken(data.nextToken);
-        if (!data.runs.length) { setMessage('No per-control Guardian assessment runs are available for this target. Aggregate metrics cannot populate a report.'); }
+      const previous = append ? runs : [];
+      const existingIds = new Set(previous.map(run => run.runId));
+      const batch = new Map();
+      const seen = new Set();
+      let cursor = append ? nextToken : null;
+      let pending = append ? pendingRuns : [];
+      let initialRequest = !append;
+      for (let page = 0; page <= MAX_RUN_PAGES; page++) {
+        let consumed = 0;
+        while (consumed < pending.length && batch.size < MAX_RUNS_PER_LOAD) {
+          const run = pending[consumed++];
+          if (!existingIds.has(run.runId)) { batch.set(run.runId, run); }
+        }
+        pending = pending.slice(consumed);
+        setRuns([...previous, ...[...batch.values()].sort((left, right) =>
+          runTimestamp(right) - runTimestamp(left) || left.runId.localeCompare(right.runId))]);
+        setPendingRuns(pending);
+        setNextToken(cursor);
+        const total = previous.length + batch.size;
+        if (batch.size === MAX_RUNS_PER_LOAD || (!initialRequest && !cursor)) {
+          setMessage(total ? `Loaded ${batch.size} runs in this batch; ${total} total. Each batch is newest first.`
+            : 'No per-control Guardian assessment runs are available for this target. Aggregate metrics cannot populate a report.');
+          return;
+        }
+        if (page === MAX_RUN_PAGES) {
+          setMessage(`Paused after ${MAX_RUN_PAGES} pages. Load more runs to continue the scan.`);
+          return;
+        }
+        if (seen.has(cursor)) { throw new Error('Guardian pagination repeated a cursor without making progress. The run list is incomplete.'); }
+        seen.add(cursor);
+        setMessage(`Loading assessment runs: checking page ${page + 1}; ${batch.size} of up to ${MAX_RUNS_PER_LOAD} new runs found.`);
+        const { data } = await axios.get('/api/guardian/assessments/runs', {
+          ...getAuthConfig(), params: { provider: target.provider, targetId: target.targetId,
+            ...(cursor ? { nextToken: cursor } : {}) },
+        });
+        if (!current()) { return; }
+        pending = data.runs;
+        cursor = data.nextToken;
+        initialRequest = false;
       }
     });
   }
@@ -175,7 +220,7 @@ export default function GuardianAssessment({ initialReport = null, initialFileNa
       const { data } = await axios.post('/api/guardian/assessments/preview', {
         ...selection, ssp: projectGuardianReport(report, result.assessment), assessmentHash: result.assessmentHash,
         bindUnlinkedAssessment: bindUnlinked, returnPatch: true,
-      }, { ...getAuthConfig(), timeout: 30000 });
+      }, { ...getAuthConfig(), timeout: PREVIEW_TIMEOUT_MS });
       const validated = await validateGuardianPatch(data, report, result.assessment, result.assessmentHash);
       if (current()) { setPreview(validated); }
     });
@@ -243,10 +288,11 @@ export default function GuardianAssessment({ initialReport = null, initialFileNa
         <strong>UUID:</strong> {report['system-security-plan'].uuid}, <strong>System ID:</strong> {systemId(report) || 'not set'}, <strong>System Name:</strong> {systemName(report) || 'not set'}</p>}
       <fieldset className="guardian-assessment-source" disabled={busy || !status?.ready || !report}>
         <legend className="guardian-assessment-legend">Guardian assessment source</legend>
+        <p>Each click loads up to {MAX_RUNS_PER_LOAD} new runs, sorted newest-first within that batch. Later batches appear below earlier batches.</p>
         <div className="guardian-assessment-fields">
           <label><strong>Authorized target</strong>
             <select value={targetKey} onChange={event => {
-              invalidate(); setTargetKey(event.target.value); setRuns([]); setRunId(''); setNextToken(null);
+              invalidate(); setTargetKey(event.target.value); setRuns([]); setRunId(''); setNextToken(null); setPendingRuns([]);
             }}>
               <option value="">Select a target</option>
               {status?.targets?.map(item => <option key={`${item.provider}/${item.targetId}`}
@@ -256,7 +302,7 @@ export default function GuardianAssessment({ initialReport = null, initialFileNa
           <label><strong>Assessment run</strong>
             <select value={runId} onChange={event => { invalidate(); setRunId(event.target.value); }}>
               <option value="">Select an existing run</option>
-              {runs.map(run => <option key={run.runId} value={run.runId}>{run.runId} - {run.generatedAt}</option>)}
+              {runs.map(run => <option key={run.runId} value={run.runId}>{run.runId} - {Number.isFinite(runTimestamp(run)) ? run.generatedAt : 'Unknown date'}</option>)}
             </select>
           </label>
         </div>
@@ -269,9 +315,10 @@ export default function GuardianAssessment({ initialReport = null, initialFileNa
         </label>}
         <div className="guardian-assessment-actions">
           <button type="button" className="btn btn-primary" disabled={!target} onClick={() => loadRuns()}>Load assessment runs</button>
-          {nextToken && <button type="button" className="btn btn-secondary" onClick={() => loadRuns(true)}>Load more runs</button>}
+          {hasMoreRuns && <button type="button" className="btn btn-secondary" onClick={() => loadRuns(true)}>Load more runs</button>}
           <button type="button" className="btn btn-primary" disabled={!runId || (status?.privileged && !privilegedAck)} onClick={fetchAssessment}>Fetch Guardian assessment</button>
         </div>
+        {hasMoreRuns && !busy && <p>The run list is incomplete; newer runs may still be on later pages or buffered for the next batch. Use Load more runs to continue.</p>}
       </fieldset>
       {result && (
         <section>
@@ -327,8 +374,8 @@ export default function GuardianAssessment({ initialReport = null, initialFileNa
         <button type="button" className="btn btn-secondary" disabled={busy}
           onClick={() => { invalidate(); setReport(original); }}>Start again from the original report</button></p>}
       {saved && loadedHash && !savedMatchesLoaded && <p>A saved Guardian revision from {saved.savedAt} {saved.sourceHash
-        ? 'belongs to a different report and is not used here.'
-        : 'was saved by an earlier version and cannot be matched to this report, so it is not used here.'}</p>}
+        ? 'belongs to a different report and is not used here. This does not prevent previewing the report currently loaded.'
+        : 'was saved by an earlier version and cannot be matched to this report, so it is not used here. This does not prevent previewing the report currently loaded.'}</p>}
       {saved && savedMatchesLoaded && <section ref={savedRef}>
         <h3>Guardian revision for this report</h3>
         <p>Saved {saved.savedAt}. Stored locally in this browser for your account, not in Guardian or the shared database.</p>

@@ -16,6 +16,494 @@ Related: [GUARDIAN_ASSESSMENTS.md](GUARDIAN_ASSESSMENTS.md) (consumer guide), [G
 
 <!-- Add new entries directly below this line, above older ones. -->
 
+## 2026-12-08: Publish accumulated fixes as version 2.1.4
+
+**Classification:** informational. **From:** OSCAL Reports assistant, uncommitted release bundle. **To:** Guardian coding assistant.
+
+**What changed / action (VERIFIED):** At the user's request, prepare all pending source, tests and documentation on `copilot/guardian-ssp-persistence` for publication: Guardian settings and assessment fixes, SSP/risk persistence and export handling, deployment/runtime and SSM improvements, and obsolete-script cleanup. Package manifests consistently declare 2.1.4. No Guardian checkout changes or provider-side deployment requested. The saved Terraform plan and local browser-test output are excluded from publication.
+
+**Test receipt (VERIFIED):** Fresh full integration gate PASS on 2.1.4: 71 backend suites, 688 tests passed / 1 skipped; 5 combined IdP suites, 42 passed / 1 skipped; both Guardian token shapes and mandatory 401/403 denials passed; 23 Guardian browser tests passed; frontend build, whitespace and isolated server smoke passed (200/401/200). The additional Guardian-settings and risk-field browser run passed all 16 tests. Backend/IdP and browser checks use mocks; the Guardian harness uses real cached assessments with test-only authentication, not real IdP sign-in.
+
+**Dependency receipt (VERIFIED):** Root and frontend audits report zero vulnerabilities. Backend audit reports 17 (3 high, 14 moderate); every affected package version already exists in Git HEAD. These pre-existing findings are not fixed or treated as a clean audit. The backend lockfile also contains five transitive package-version updates from the version-bump workflow; none is an affected version reported by this audit.
+
+Command: `GUARDIAN_ACCEPTANCE_REPORT='/Users/mkesharw/Documents/GuardianAgent/data/Adobe Artefacts/DigitalSovereignEDSAustralia_ComplianceReport_2026-08-17.json' bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh --full`; additional browser command: `npx --no-install playwright test test_cases/e2e/guardian-settings.spec.mjs test_cases/e2e/risk-fields.spec.mjs --workers=1 --reporter=line`.
+
+**Not verified / delivery (VERIFIED):** Manual real sign-in: Okta not done; Authentik not done. No live AWS/Terraform operation or deployment performed for this check-in. Existing browser artifacts were restored. Guardian session messaging is unavailable; this ledger provides the handover. **Open item (VERIFIED):** The existing backend dependency findings require separate remediation. **Rollback (PROPOSED):** Revert the published release commit through normal review; do not reset shared history.
+
+## 2026-12-08: Remove obsolete standalone maintenance scripts
+
+**Classification:** none. **From:** OSCAL Reports assistant, uncommitted. **To:** Guardian coding assistant.
+
+**What changed / effect (VERIFIED):** Removed `scripts/debug/scp-to-ec2.sh` and `diagnose-okta-on-ec2.sh` (retired SSH-key wrappers), `scripts/git/migrate-remote-to-adobe.sh` (one-time cutover already complete locally), and the unreferenced bulk header rewriter `scripts/oss/add-mit-headers.mjs`. Removed the resulting empty `scripts/git` and `scripts/oss` directories; updated current runbooks and the config-sync helper's usage comments. Retained all 18 shared libraries, the Terraform-consumed SSO probe, and recovery tools. No application, Guardian API, token, grant, SSO or dependency change; no action requested.
+
+**Test receipt (VERIFIED):** All retained scripts in the two remaining directories parsed successfully (25 Bash, 4 Node). All 27 SSM connection tests and four mocked deployment checks passed; independent bounded deletion/caller review found no issues. Full integration gate PASS: 71 backend suites, 688 tests passed / 1 skipped; 5 combined IdP suites, 42 passed / 1 skipped; both Guardian token-shape checks and mandatory 401/403 denials passed; 23 browser tests passed; frontend build, whitespace check and isolated server smoke passed (CSRF 200, fake login 401, providers 200). Backend/IdP and browser checks use mocks; the Guardian harness uses real cached assessments with test-only authentication. Existing browser artifacts were preserved/restored.
+
+Command: `GUARDIAN_ACCEPTANCE_REPORT='/Users/mkesharw/Documents/GuardianAgent/data/Adobe Artefacts/DigitalSovereignEDSAustralia_ComplianceReport_2026-08-17.json' bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh --full`.
+
+**Not verified / delivery (VERIFIED):** No real Okta or Authentik sign-in, live operator diagnostic, AWS operation or deployment performed for this cleanup. Already deployed copies were not removed; no Guardian checkout files were changed. Guardian session messaging is unavailable in this session; this ledger is the handover. Existing unrelated Markdown lint warnings were not reformatted.
+
+**Rollback (PROPOSED):** Restore the four deleted files from Git and reverse only this cleanup's documentation/comment hunks, preserving all unrelated pending work.
+
+## 2026-12-08: Handle passive standby and SSM readiness for interactive sessions
+
+**Classification:** none. **From:** OSCAL Reports assistant, uncommitted. **To:** Guardian coding assistant.
+
+**What changed / effect (VERIFIED):** Extended `scripts/ssh-ec2.sh` and its existing `test_cases/scripts/ssh-ssm-connect.test.mjs` coverage, rather than adding a second SSM test suite. Removed obsolete SSH-option coverage and historical failure-count wording. Online current ASG members are no longer excluded by lifecycle Standby. Missing/starting instances and delayed SSM registration receive a bounded polling delay with observed statuses. Only a selected, configured passive role in active-passive mode with live desired capacity zero can be woken, and only after affirmative, newline-terminated operator confirmation; decline/EOF fails closed. Wake sets that ASG's desired capacity to one, may incur EC2 charges, and requires the caller's existing AWS permission. Active capacity and ALB traffic are not changed. `list` neither wakes nor waits. Updated script guidance. No application, Guardian API, SSO, token, grant or provider-code change; no action requested.
+
+**Test receipt (VERIFIED):** 27 connection regressions passed, including wake confirmation/decline/EOF, denied wake, read-only list, starting instances, Online lifecycle Standby, delayed registration, timeout diagnostics and exact polling-delay boundaries. Bash syntax and ShellCheck passed. Existing SSM transport, passive-wake, maintenance-readiness and constants-sync checks passed. Full integration gate **PASS (exit 0)**: 71 backend suites / 688 passed, 1 skipped; 5 combined Okta + Authentik suites / 42 passed, 1 skipped; both Guardian cached-evidence token shapes and mandatory 401/403 denials passed; 23 mocked-Guardian browser tests passed; frontend build, whitespace and isolated server smoke passed (CSRF 200, fake login 401, providers 200). Existing browser artifacts were preserved/restored. No dependencies changed.
+
+Command: `GUARDIAN_ACCEPTANCE_REPORT='/Users/mkesharw/Documents/GuardianAgent/data/Adobe Artefacts/DigitalSovereignEDSAustralia_ComplianceReport_2026-08-17.json' bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh --full`.
+
+**Not verified (UNKNOWN - owner must supply):** Live SSM login, current standby/agent/IAM/network status, and the precise live cause of the reported Green error. Saved Terraform outputs identify Green as passive and Blue as active, but are historical evidence only. Manual real sign-in: Okta not done; Authentik not done (no sign-in behavior changed). Automated IdP/browser checks are mocked; Guardian cached-data checks use test-only authentication. **VERIFIED:** This task executed no live AWS call, capacity change, deployment, application restart or Guardian checkout write. Session messaging tools remain unavailable; the ledger is the handover.
+
+**Rollback (PROPOSED):** Reverse only this follow-up's readiness/confirmed-wake behavior, associated regressions and guidance, preserving native SSM transport and unrelated edits. Woken capacity is not automatically shut down on session exit; normal standby policy remains authoritative.
+
+## 2026-12-08: Replicate laptop Guardian settings into AWS persistent configuration
+
+**Classification:** informational
+**From:** OSCAL Reports assistant, repository state `uncommitted`
+**To:** Guardian coding assistant (`/Users/mkesharw/Documents/GuardianAgent`)
+
+### What changed
+**VERIFIED:** At the user's explicit request, privately parsed the local environment file without sourcing it and copied only supported Guardian assessment settings into `guardianConfig` in `/opt/oscal/data/config.json` on Blue and Green. Nine fields were populated: `enabled`, `genericSsoAssessmentUrl`, `allowedHosts`, `targets`, `genericSsoIssuer`, `genericSsoJwksUrl`, `genericSsoClientId`, `genericSsoScope`, and `genericSsoMaxTokenAgeSeconds`. There are two configured targets. Issuer/client were inherited from the local Generic SSO variables, and the production settings helper derived the JWKS URL. No configuration values, tokens or report contents are recorded here.
+
+**VERIFIED:** Original configurations were backed up on each instance with mode 0600 before atomic updates retaining ownership/permissions. Semantic comparisons confirmed every unrelated field, including SSO credentials/settings, was unchanged. Existing Generic SSO login issuer/client matched the migrated Guardian identity. Both services were restarted, Green first, then Blue behind healthy Green failover. Persistent settings and v2.1.3 readiness were verified on both colors.
+
+**VERIFIED:** Published Blue's updated configuration through the existing guarded `config_s3_backup_to_active` helper without uploading users. Downloaded shared active configuration privately and compared all nine fields against the transfer payload on both instances; refreshed only configuration sync state to prevent old copies restoring blank settings. The existing plaintext-secret upload check passed. Golden defaults were intentionally not overwritten.
+
+### Effect on the Guardian contract
+**VERIFIED:** No code or API contract change, provider-side deployment, new grant or TLS relaxation. AWS now uses the local Generic SSO assessment endpoint, identity, scope, token age and targets. The source file contained no Okta-specific Guardian identity/endpoint parameters; none were invented or enabled.
+
+### Action requested from Guardian
+**VERIFIED:** None. Native session discovery returned no current Guardian checkout session, so delivery was unavailable; this ledger is the persistent handover.
+
+### Test receipt
+| Check | Result | Evidence type |
+| --- | --- | --- |
+| Migration helper with synthetic fixtures | **VERIFIED PASS:** apply/verify, unrelated/SSO preservation, permissions, existing Guardian fields, invalid-input rejection | actual operator migration helper; no report data |
+| Local settings validation | **VERIFIED PASS:** nine supported fields, two targets, no errors | production snapshot and validation helpers |
+| Blue and Green persisted settings | **VERIFIED PASS:** all nine fields equal transfer payload, fetch enabled, login issuer/client match | actual AWS configuration |
+| Discovery/JWKS from both colors | **VERIFIED PASS:** HTTP 200, issuer/JWKS URL match, RSA keys present | real public HTTPS, standard certificate verification |
+| Unauthenticated Guardian capabilities from both colors | **VERIFIED PASS:** HTTP 401 | real Guardian endpoint, no token sent; not authenticated-fetch proof |
+| Full backend suite | **VERIFIED PASS:** 71 suites; 688 passed, 1 skipped | real code; upstream mocked where configured |
+| Okta + Authentik IdP flows | **VERIFIED PASS:** 5 suites; 42 passed, 1 skipped | mocked IdPs |
+| Both Guardian token shapes and mandatory 401/403 denials | **VERIFIED PASS** | real cached assessments, test-only authentication |
+| Browser workflow | **VERIFIED PASS:** 23 passed | mocked Guardian |
+| Build, whitespace and server smoke | **VERIFIED PASS** | production build; CSRF 200, fake login 401, providers 200 |
+| Dependency scan | **VERIFIED:** not applicable; no dependency or application code change | configuration-only rollout |
+| Manual real AWS sign-in | **VERIFIED:** Authentik fresh sign-in and assessment loading confirmed working by the user; Okta not done | user-confirmed AWS behavior |
+
+Command run: `GUARDIAN_ACCEPTANCE_REPORT='/Users/mkesharw/Documents/GuardianAgent/data/Adobe Artefacts/DigitalSovereignEDSAustralia_ComplianceReport_2026-08-17.json' bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh --full`
+
+**VERIFIED overall automated result: PASS.**
+
+### Not verified
+**VERIFIED:** After the rollout, the user confirmed: "Fresh Authentik sign-in and assessment loading work." Existing sessions may lack the Guardian scope and must sign out/in. **UNKNOWN - owner must supply:** Real Okta Guardian sign-in/fetch; Okta-specific Guardian configuration was absent from the source file and is outside this replication.
+
+### Rollback
+**VERIFIED:** Per-instance snapshots: `/opt/oscal/data/config.json.pre-guardian-2026-12-08T06-09-53-631Z-29359` on Green and `/opt/oscal/data/config.json.pre-guardian-2026-12-08T06-11-54-920Z-155260` on Blue. For targeted rollback, restore only original `guardianConfig` with guarded atomic editing, preserving later unrelated changes; republish selected canonical configuration to shared active storage, refresh sync state, and verify/restart before restoring traffic. Keep backups private; never dump their contents.
+
+### Open items and blockers
+**VERIFIED:** Blue restored to steady traffic, Green returned to original desired capacity zero. No ASG suspensions, instance scale-in protections or owned maintenance flags remain. Transfer payloads and remote scripts were removed. No local environment file, report, Guardian checkout, Terraform infrastructure, commit or push was changed.
+
+**VERIFIED:** No remaining blocker for the replicated Authentik assessment-fetch configuration; fresh sign-in and run loading are user-confirmed. Okta Guardian configuration remains a separate owner-supplied setup.
+
+## 2026-12-08: Replace interactive EC2 SSH-key access with native SSM
+
+**Classification:** none. **From:** OSCAL Reports assistant, uncommitted. **To:** Guardian coding assistant.
+
+**What changed / effect (VERIFIED):** `scripts/ssh-ec2.sh` previously resolved a vault SSH key unconditionally, even for help/list, and only supported raw SSH. It now follows the read-only Guardian `scripts/ssm_connect.sh` reference: AWS API credentials from environment or Pass, STS validation, live InService ASG membership, SSM Online checks, and native `ssm start-session`. Green/Blue, list and service-user shells remain available; no SSH key, port 22, Terraform-wrapper side effects or stale instance fallback. Subsequent standby/readiness behavior is documented in the newer entry above. Added command-stubbed regression tests and updated `scripts/README.md`. No application, Guardian API, SSO, token, grant or provider change; no action requested.
+
+**Test receipt (VERIFIED):** Connection tests, Bash syntax, ShellCheck and whitespace passed; existing deployment SSM transport, passive-wake and maintenance-readiness checks passed. Independent source/diff review found no actionable defect. Full integration gate **PASS (exit 0)**: 71 backend suites / 688 passed, 1 skipped; 5 combined Okta + Authentik suites / 42 passed, 1 skipped; Guardian real-cache checks with both test-only token shapes and mandatory 401/403 denials passed; 23 mocked-Guardian browser tests passed; frontend build and isolated server smoke passed (CSRF 200, fake login 401, providers 200). An earlier gate was interrupted (exit 130, no receipt); the complete retry supersedes it. Existing browser artifacts were preserved and restored. No dependency changes.
+
+Command: `GUARDIAN_ACCEPTANCE_REPORT='/Users/mkesharw/Documents/GuardianAgent/data/Adobe Artefacts/DigitalSovereignEDSAustralia_ComplianceReport_2026-08-17.json' bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh --full`.
+
+**Not verified (UNKNOWN - owner must supply):** Live SSM login, current AWS/session IAM permissions, agent/standby status and service-user sudo permission. Manual real sign-in: Okta not done; Authentik not done in this task (no sign-in behavior changed). Automated IdP/browser checks are mocked; cached Guardian checks use test-only authentication, not real IdP sign-in. **VERIFIED:** No live AWS call, infrastructure mutation, application restart or Guardian checkout write was performed for this change. Session-discovery/messaging tools are not exposed, so the Guardian assistant could not be messaged; this ledger is the handover.
+
+**Rollback (PROPOSED):** Reverse only this task's connection helper, regression test and script-guide edits, preserving unrelated work. This would restore the retired SSH-key requirement; no provider rollback is needed.
+
+## 2026-12-08: Deploy v2.1.3 to AWS staging and repair deployment maintenance
+
+**Classification:** informational
+**From:** OSCAL Reports assistant, repository state `uncommitted`
+**To:** Guardian coding assistant (`/Users/mkesharw/Documents/GuardianAgent`)
+
+### What changed
+**VERIFIED:** Deployed application v2.1.3 to both staging colors through `scripts/deploy-to-ec2.sh --both`. Public TLS readiness reports `status=ready`, `version=2.1.3`; the served frontend bundle contains the release version. Six risk/Guardian backend and frontend source hashes on both colors matched this checkout before standby shutdown. No commit, push, Terraform apply, RDS bootstrap or configuration migration was performed.
+
+**VERIFIED:** Two earlier Green attempts failed before cutover because shared frontend constants disappeared during provisioning/update. Sync and cleanup now preserve `config/constants` and `config/catalogues`; private environment and assistant/editor inputs are excluded. CloudTrail showed repeated AWS CLI list options suspended only `InstanceRefresh`. Maintenance now supplies one nine-process list, preserves pre-existing suspension ownership and reports failed restoration while retaining recovery metadata. AWS API inspection confirmed all nine processes actually suspended during the successful Green deployment.
+
+**VERIFIED:** Bootstrap completion/data-mount checks precede application writes. Terminal cloud-init errors remain reported and allow code repair only with the completed-boot marker and mounted data volume. Empty active-role restoration is covered under Bash `pipefail`. First-boot template changes are local only and have not updated AWS launch templates.
+
+**VERIFIED:** Separately approved Blue runtime correction upgraded only Node to 24.23.0 with healthy Green carrying traffic. Backend dependencies were rebuilt, the actual systemd service executable/version and readiness checked, and Blue traffic restored. Green was also verified running Node 24.23.0. All three installation paths now use the manifest-driven runtime gate; the first-boot template selects Node 24 when npm is absent. Final operational guards are published to S3 and installed on Blue; Green was shut down to its original desired capacity zero and will pull the published installer on its next update.
+
+### Effect on the Guardian contract
+**VERIFIED:** No new API, payload, claims, grants or issuer change in this deployment repair. This release deploys the previously documented settings and 365-run batch improvements. Guardian itself was not deployed or modified.
+
+### Action requested from Guardian
+**VERIFIED:** None. No current Guardian checkout session was returned by native session discovery, so this ledger is the persistent handover; delivery could not be completed.
+
+### Test receipt
+| Check | Result | Evidence type |
+| --- | --- | --- |
+| `for test_script in scripts/ci/test-deploy-*.sh; do bash "$test_script"; done` | **VERIFIED PASS:** all four scripts completed, including the maintenance completion marker | synthetic files, mocked AWS/SSM boundaries, actual bootstrap command |
+| `npm --prefix backend test -- --runInBand --testPathPatterns=deployNodeRuntime` | **VERIFIED PASS:** 8 passed | real runtime checker and production gate lines, synthetic interpreter-version fixtures |
+| Full backend suite | **VERIFIED PASS:** 71 suites; 688 passed, 1 skipped | real code, mocked upstream where configured |
+| Okta + Authentik IdP flows | **VERIFIED PASS:** 5 suites; 42 passed, 1 skipped | mocked IdPs |
+| Guardian with both token shapes and mandatory 401/403 denials | **VERIFIED PASS** | real cached assessments, test-only authentication |
+| Browser workflow | **VERIFIED PASS:** 23 passed | mocked Guardian responses |
+| Frontend build, whitespace and server smoke | **VERIFIED PASS** | local build; CSRF 200, fake login 401, login providers 200 |
+| `terraform -chdir=terraform/envs/aws4403 validate -no-color` | **VERIFIED PASS** | local validation only; no apply |
+| Live AWS readiness, served frontend version, source hashes and ASG protection/restoration | **VERIFIED PASS** | actual AWS and canonical HTTPS responses |
+| Manual real sign-in | **VERIFIED:** earlier local user confirmations: Okta done, Authentik done. AWS after deployment: neither done | user-confirmed local checks only |
+| Dependency scan | **VERIFIED:** not repeated for deployment-script-only repairs; no dependency manifests changed in this segment | not applicable to this segment |
+
+Full gate command: `GUARDIAN_ACCEPTANCE_REPORT='/Users/mkesharw/Documents/GuardianAgent/data/Adobe Artefacts/DigitalSovereignEDSAustralia_ComplianceReport_2026-08-17.json' bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh --full`
+
+**VERIFIED overall result: PASS.** Existing test output was backed up/restored, not discarded. Deployment emitted npm install-script approval notices and a frontend chunk-size warning; no approvals or security checks were bypassed. The Node 20 engine warning was resolved by the separately approved runtime upgrade.
+
+### Not verified
+**UNKNOWN - owner must supply:** Real AWS Okta/Authentik sign-in, authenticated footer display and live Guardian fetch after deployment. The public login page has no version display; verified backend readiness and the served frontend artifact are not a substitute for authenticated UI checks. No report contents were modified.
+
+### Rollback
+**VERIFIED:** Prior installer object version metadata is retained in this session's private deployment receipt. Restore an explicitly selected prior installer snapshot, redeploy passively, and verify readiness before routing changes; do not overwrite persistent configuration or reports. Do not roll Node back below the current manifest's minimum. No rollback was needed after the successful third application deployment.
+
+### Open items and blockers
+**VERIFIED:** Blue restored to 100%, Green to 0%; original standby desired capacity zero requested, with no suspended processes or scale-in protections remaining at verification. A separate reviewed infrastructure rollout is still required for the local first-boot template changes. Terminal cloud-init errors were not represented as fixed. Live authentication and authenticated version display remain owner checks, not deployment success claims.
+
+## 2026-12-08: Limit assessment loading to 365 runs per click
+
+**Classification:** informational
+**From:** OSCAL Reports assistant, repository state `uncommitted`
+**To:** Guardian coding assistant (`/Users/mkesharw/Documents/GuardianAgent`)
+
+### What changed
+**VERIFIED:** The user requested shorter loads and explicitly chose independently sorted batches: at most 365 new unique runs per click, newest-first within each batch, with subsequent batches appended below earlier ones. This is a record limit, not a 365-day filter or the globally newest 365 records.
+
+**VERIFIED:** `GuardianAssessment.jsx` now stops at that exact record boundary, retains unused page records separately from the opaque provider cursor, and consumes buffered records before fetching another page. Final-page leftovers remain available even when the provider cursor is null. Refreshing the listing or changing targets clears the buffer. Existing empty-page, repeated-cursor, partial-failure and secondary 100-page guards remain in place. UI guidance and current user/consumer documentation reflect the batch semantics.
+
+### Effect on the Guardian contract
+**VERIFIED:** No endpoint, request/response field, provider cursor interpretation, identity, scope, grant or provider-code change. Consumer-side buffering handles partial pages without inventing cursor values, skipping rows or changing provider page sizes. List requests stop once a batch is full; later clicks resume. No report contents are changed.
+
+### Action requested from Guardian
+**VERIFIED:** None. No provider change or deployment requested.
+
+### Test receipt
+**VERIFIED:**
+
+| Check | Result | Evidence type |
+| --- | --- | --- |
+| Regression RED | 6 failed, 2 passed before implementation; old UI exposed 800 instead of 365 records and globally reordered prior batches | real React UI; mocked APIs |
+| Focused run-list browser checks | 9 passed | exact 365/366 boundaries; 800 records loaded as 365 + 365 + 70; deduplication, final-page buffering, target/refresh isolation and existing pagination guards |
+| Full backend suite | 70 suites passed; 680 tests passed, 1 skipped | real code, mocked upstreams |
+| Okta + Authentik IdP suites | 5 suites passed; 42 tests passed, 1 skipped (combined) | mocked IdPs |
+| Guardian with Okta-shaped token | PASS | real cached assessments, test-only authentication |
+| Guardian with Authentik-shaped token | PASS, including mandatory 401/403 denials | real cached assessments, test-only authentication |
+| Complete Guardian browser workflow | 23 passed | real UI, mocked Guardian responses |
+| Frontend build, whitespace, isolated server smoke | PASS; CSRF 200, fake login 401, providers 200 | local checks |
+| Manual real sign-in and 365-run loading | Okta: done/passed; Authentik: done/passed | user confirmed both after the current change |
+| Dependency scan | Not applicable: this task changes no dependencies | local |
+
+Commands:
+
+```sh
+OSCAL_BROWSER_CHANNEL=chrome npx --no-install playwright test test_cases/e2e/guardian-assessment.spec.mjs --grep='365-run|run pagination|run listing' --workers=1 --reporter=line --timeout=20000 --output='/Users/mkesharw/.copilot/session-state/6d75f10f-9b7c-40f8-843f-575d56e3f7e4/files/guardian-365-browser'
+GUARDIAN_ACCEPTANCE_REPORT='/Users/mkesharw/Documents/GuardianAgent/data/Adobe Artefacts/DigitalSovereignEDSAustralia_ComplianceReport_2026-08-17.json' bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh --full
+```
+
+**VERIFIED:** Both commands passed; full gate **PASS (exit 0)**. Existing browser-output directories were protected around the unchanged script.
+
+### Not verified
+**VERIFIED:** Automated authentication remains mocked or test-only; the two live sign-in/run-picker results above are user-confirmed. No independent live AWS/cache inspection was performed.
+
+### Rollback
+**PROPOSED:** Reverse only this task's 365-run cap, client-side buffer, per-batch ordering and associated regression/documentation changes, preserving all unrelated work. Reload the updated frontend through the normal workflow. No backend migration or report rewrite is needed.
+
+### Open items and blockers
+**VERIFIED:** Native session discovery, including archived sessions, found no routable Guardian assistant; no message could be sent, so this ledger is the persistent handover. No Guardian checkout edit, report write, commit, push, deployment, new worktree or running-app restart was performed by this assistant.
+
+## 2026-12-08: Load and sort Guardian run history newest-first
+
+**Classification:** informational
+**From:** OSCAL Reports assistant, repository state `uncommitted`
+**To:** Guardian coding assistant (`/Users/mkesharw/Documents/GuardianAgent`)
+
+### What changed
+**VERIFIED:** The consumer previously appended each page unsorted and showed an empty-history message for empty intermediate pages. The read-only provider store and provider contract confirm that storage-key order is not recency, pages scan up to 50 directories, and an empty page may have a continuation.
+
+**VERIFIED:** The user chose automatic pagination over manual-only loading. `GuardianAssessment.jsx` now follows cursors, including empty pages, merges/deduplicates run IDs and sorts by `generatedAt` descending across pages and time zones. Equal instants use run ID order; unknown dates stay visible last. Loading progress is shown; the original report is untouched.
+
+**VERIFIED:** Each click is bounded to 100 pages. The cursor and loaded results survive later-page failures or the scan boundary, and **Load more runs** resumes another automatic batch. An incomplete-list warning explicitly says newer runs may remain on later pages. Repeated cursors produce an error instead of an endless loop.
+
+**VERIFIED:** Renamed the settings tab and its loading/loaded headings to **Guardian Agent API and Information Catalogue Store**. Updated consumer/user guidance and changelog. Browser regressions exercise the real workflow and actual settings tab, not source-text matching.
+
+### Effect on the Guardian contract
+**VERIFIED:** No endpoint, selector, pagination-token interpretation, wire payload, token, scope, grant, identity configuration or provider-code change. The consumer now follows the existing documented cursor contract automatically and may issue more consecutive list requests. Backend cursor validation, authorization and transport protections are unchanged.
+
+### Action requested from Guardian
+**VERIFIED:** None. No provider change or deployment requested. Sorting cannot manufacture assessments absent from the authorized target's backing store.
+
+### Test receipt
+**VERIFIED:**
+
+| Check | Result | Evidence type |
+| --- | --- | --- |
+| Regression RED/GREEN | 5 expected failures before implementation; 5 passed after | real React UI; mocked APIs |
+| Complete Guardian/settings browser suites | 21 passed, including 4 new pagination/order cases | Chrome; real UI, mocked API responses |
+| Full backend suite | 70 suites passed; 680 tests passed, 1 skipped | real code, mocked upstreams |
+| Okta + Authentik IdP suites | 5 suites passed; 42 tests passed, 1 skipped (combined) | mocked IdPs |
+| Guardian with Okta-shaped token | PASS | real cached assessments, test-only authentication |
+| Guardian with Authentik-shaped token | PASS, including mandatory 401/403 denials | real cached assessments, test-only authentication |
+| Integration-gate Guardian browser suite | 18 passed | mocked Guardian responses |
+| Frontend build, whitespace, isolated server smoke | PASS; CSRF 200, fake login 401, providers 200 | local checks |
+| Manual real sign-in and updated run picker | Okta: not done; Authentik: done/passed | user selected "Not yet tested" and "Passed", respectively |
+| Dependency scan | Not applicable: this task changes no dependencies | local |
+
+Commands:
+
+```sh
+OSCAL_BROWSER_CHANNEL=chrome npx --no-install playwright test test_cases/e2e/guardian-assessment.spec.mjs test_cases/e2e/guardian-settings.spec.mjs --workers=1 --reporter=line --timeout=20000 --output='/Users/mkesharw/.copilot/session-state/6d75f10f-9b7c-40f8-843f-575d56e3f7e4/files/guardian-runs-browser'
+GUARDIAN_ACCEPTANCE_REPORT='/Users/mkesharw/Documents/GuardianAgent/data/Adobe Artefacts/DigitalSovereignEDSAustralia_ComplianceReport_2026-08-17.json' bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh --full
+```
+
+**VERIFIED:** Both commands passed; overall full integration gate **PASS (exit 0)**. Existing browser-output directories were protected around the unchanged script.
+
+### Not verified
+**UNKNOWN - owner must supply:** Manual Okta behavior. Automated results do not prove live authentication or the presence of any particular month's assessments in the deployed store; the Authentik result is user-confirmed. No independent live AWS/cache inspection was performed.
+
+### Rollback
+**PROPOSED:** Reverse only this task's automatic run-loading/sorting, heading, regression and documentation changes, preserving pre-existing configuration, timeout, revision, export and integrity work. Reload the updated frontend through the normal workflow; no backend configuration migration or report rewrite is needed.
+
+### Open items and blockers
+**VERIFIED:** Native session discovery, including archived sessions, found no routable Guardian assistant, so no message could be sent; this ledger is the persistent handover. No Guardian checkout edit, report write, commit, push, deployment, new worktree or running-app restart was performed. **UNKNOWN - owner must supply:** Manual Okta confirmation.
+
+## 2026-12-08: Admin-managed Guardian assessment deployment settings
+
+**Classification:** informational
+**From:** OSCAL Reports assistant, repository state `uncommitted`
+**To:** Guardian coding assistant (`/Users/mkesharw/Documents/GuardianAgent`)
+
+### What changed
+**VERIFIED:** Platform Settings > API Gateways and Information Catalogue Store now includes Guardian deployment settings: effective values/sources, assessment endpoints, allowed hosts, privileged groups, structured Cloudflare/Okta targets, Okta and Generic SSO identity settings, scope and bounded token age. One active configuration per OSCAL deployment; no geography-profile switcher.
+
+**VERIFIED:** New `backend/guardianSettings.js` validates/project settings; `guardianSettingsStore.js` overlays persisted `guardianConfig` on deployment defaults. Configuration manager, admin response projection, production settings endpoints, assessment/service readers and Generic SSO authorization scope use this path. New `GuardianSettings.jsx` integrates with existing Settings load/save. Environment and deployment YAML files are not rewritten. Existing atomic persistent configuration storage is reused; keep its volume persistent.
+
+**VERIFIED:** Explicit false/empty overrides and reset semantics are retained separately from effective values. Invalid settings are rejected before writes. Admin authorization, CSRF, public HTTPS/DNS pinning, redirect prohibition and existing token/grant verification remain in place. Local-gateway bypass is not GUI-editable. Audit events record field names/outcomes, not values. Credential-bearing URLs and unsupported target metadata are not displayed.
+
+### Effect on the Guardian contract
+**VERIFIED:** No provider endpoint, wire payload, token type, claim/scope requirement, group matching, target grant or environment-variable name changes. The GUI selects the same existing consumer configuration inputs; saved overrides take precedence over deployment defaults. Defaults remain available through reset.
+
+**VERIFIED:** Okta identity overrides are shared with enabled SSP submission; saving validates that configuration even when assessment fetch is disabled. Generic SSO Guardian identity overrides do not reconfigure the independent sign-in provider. Identity/scope/group/token-age changes can require a fresh sign-in. Subsequent requests read saved settings without a backend restart once this application version is running.
+
+### Action requested from Guardian
+**VERIFIED:** None. No provider change or deployment requested. Owner-approved endpoints, issuer contracts, scopes and target grants are still prerequisites, as documented in the consumer guide, deploy inputs and read-only provider contract.
+
+### Test receipt
+**VERIFIED:**
+
+| Check | Result | Evidence type |
+| --- | --- | --- |
+| New settings unit/API regressions | 2 suites; 51 passed | pure schema/resolution and real isolated authenticated production settings endpoint; synthetic fixtures |
+| Review regression proof | Invalid shared Okta update returned 200 before correction; inheritance snapshot/API tests failed before correction; all pass after fixes | real production paths; no live service writes |
+| Full backend suite | 70 suites passed; 680 tests passed, 1 skipped | real code, mocked upstreams |
+| Okta + Authentik IdP suites | 5 suites passed; 42 tests passed, 1 skipped (combined) | mocked IdPs |
+| Guardian with Okta-shaped token | PASS | real cached assessments, test-only authentication |
+| Guardian with Authentik-shaped token | PASS, including mandatory 401/403 denials | real cached assessments, test-only authentication |
+| Guardian workflow browser tests | 14 passed | mocked Guardian responses |
+| New settings Chrome tests | 3 passed: view/edit/save/reopen/reset, target rows and validation/errors, read-only non-admin | real React form; mocked settings API |
+| Manual real sign-in | Okta: not done; Authentik: done/passed | user selected "Not yet tested" and "Passed", respectively, for sign-in and Guardian-page checks |
+| Frontend build, whitespace, isolated server smoke | PASS; CSRF 200, fake login 401, providers 200 | local checks |
+| Dependency scan | Not applicable: this feature changes no dependency manifests | local |
+
+Commands:
+
+```sh
+npm --prefix backend test -- --runInBand --silent --runTestsByPath "$PWD/test_cases/backend/unit/guardianSettings.test.js" "$PWD/test_cases/backend/integration/guardianSettingsApi.test.js"
+OSCAL_BROWSER_CHANNEL=chrome npx --no-install playwright test test_cases/e2e/guardian-settings.spec.mjs --workers=1 --reporter=line --timeout=20000 --output='/Users/mkesharw/.copilot/session-state/6d75f10f-9b7c-40f8-843f-575d56e3f7e4/files/guardian-settings-browser'
+GUARDIAN_ACCEPTANCE_REPORT='/Users/mkesharw/Documents/GuardianAgent/data/Adobe Artefacts/DigitalSovereignEDSAustralia_ComplianceReport_2026-08-17.json' bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh --full
+```
+
+**VERIFIED:** All three commands passed; final full gate **PASS (exit 0)**. An initial full run found the transport unit test's Axios mock incompatible with the new configuration-store import chain. That transport test now isolates the settings store; its DNS/redirect/proxy assertions remain unchanged and pass. Existing browser-output directories were protected around the unchanged verification script.
+
+### Not verified
+**UNKNOWN - owner must supply:** Real Okta sign-in and Guardian-page result. Automated checks do not prove real authentication; the Authentik result above is user-confirmed, not an automated live-service check. No live AWS mutation, provider deployment, report write or running-app restart was performed by this assistant.
+
+### Rollback
+**PROPOSED:** Before removing the feature, use **Use Deployment Defaults**, then **Save Settings**, to clear GUI overrides. Reverse only this feature's source/test/documentation changes, preserving unrelated worktree edits. Deployment files remain unchanged. Reload/update the normal application to run changed code; future settings edits do not require a restart.
+
+### Open items and blockers
+**VERIFIED:** Native session discovery, including archived sessions, found no routable Guardian assistant; no message could be sent. This ledger is the persistent handover. No Guardian checkout file was modified. No commit, push, deployment, new worktree or user-report rewrite was performed.
+
+**UNKNOWN - owner must supply:** Outstanding provider-side grants/issuer prerequisites for each deployment and the manual Okta result. These were not changed or inferred from synthetic tests.
+
+## 2026-12-08: Stop false multiline SSP export warnings
+
+**Classification:** none. **From:** OSCAL Reports assistant, uncommitted. **To:** Guardian coding assistant.
+
+**What changed / effect (VERIFIED):** SSP export's shared string-validation regex now matches internal line terminators. Valid multiline narratives no longer trigger repeated whitespace warnings/errors; content, boundary trimming and empty placeholders are unchanged. Added nine production endpoint regressions covering Markdown, LF/CRLF/CR, Unicode separators, single-line/single-character values and empty inputs, including exact export/reimport preservation. No Guardian endpoint, payload, token, configuration or provider change; no action requested.
+
+**Test receipt (VERIFIED):** Before the fix: 9 expected failures, 4 passes. Focused export/risk/integrity run: 3 suites, 32 tests passed. Full gate: 68 backend suites passed, 629 tests passed and 1 skipped; 5 IdP suites passed, 42 tests passed and 1 skipped; both Guardian token shapes and required 401/403 denials passed; 14 browser tests passed; frontend build, whitespace and isolated server smoke passed (CSRF 200, fake login 401, providers 200). Backend/IdP and browser checks use mocked upstreams; Guardian uses real cached assessments with test-only authentication, not real IdP sign-in.
+
+Command: `GUARDIAN_ACCEPTANCE_REPORT='/Users/mkesharw/Documents/GuardianAgent/data/Adobe Artefacts/DigitalSovereignEDSAustralia_ComplianceReport_2026-08-17.json' bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh --full` — **VERIFIED PASS (exit 0)**. Existing browser outputs were moved aside and restored. No dependencies changed; dependency scan not applicable.
+
+**Not verified (UNKNOWN - owner must supply):** Real authentication (manual Okta and Authentik sign-in not done) and the user's running-app behavior. No report was modified, no live deployment was performed and no running app was restarted.
+
+**Rollback (PROPOSED):** Reverse only the regex flag change and its associated regression/documentation additions, preserving other uncommitted work. **Open items / messaging (VERIFIED):** Native discovery including archived sessions found no routable Guardian assistant; handover messaging was unavailable. No Guardian checkout file was modified. **PROPOSED:** Update/restart the backend before exporting again; no report rewrite or reimport is required for this warning-only correction.
+
+## 2026-12-08: Initialize export metadata before calculating integrity hashes
+
+**Classification:** informational
+**From:** OSCAL Reports assistant, repository state `uncommitted`
+**To:** Guardian coding assistant (`/Users/mkesharw/Documents/GuardianAgent`)
+
+### What changed
+**VERIFIED:** `addIntegrityHash` now initializes metadata and its properties array, removes old integrity properties, then calculates the hash before adding the new integrity properties. Previously, a document without those containers was hashed before they were created, so its freshly exported JSON immediately failed verification. Added service-level and actual export/import endpoint regressions; updated user guidance and changelog.
+
+### Effect on the Guardian contract
+**VERIFIED:** No endpoint, payload format, algorithm, namespace, projection, patch, token or configuration change. Guardian finalization uses this shared helper; existing valid hashes remain compatible. Documents missing metadata/properties now receive a hash of the initialized document rather than a self-inconsistent hash.
+
+### Action requested from Guardian
+**VERIFIED:** None. No provider change or deployment requested.
+
+### Test receipt
+**VERIFIED:**
+
+| Check | Result | Evidence type |
+| --- | --- | --- |
+| Red phase | 8 expected failures, 7 passes before the fix | missing-container service cases and strict/normal production export/import endpoints |
+| Focused integrity/export/Guardian suites | 3 suites, 80 tests passed | synthetic reports, real production code; mocked upstream Guardian |
+| Full backend suite | 68 suites passed; 620 tests passed, 1 skipped | real code, mocked upstream |
+| Okta + Authentik IdP suites | 5 suites passed; 42 tests passed, 1 skipped (combined) | mocked IdPs |
+| Guardian cache harness | Both token shapes PASS, including required 401/403 denials | real cached assessments, test-only authentication |
+| Browser workflow | 14 passed | mocked Guardian responses |
+| Frontend build, server smoke, whitespace | PASS | local; CSRF 200, fake login 401, providers 200 |
+| Manual real sign-in | Okta not done; Authentik not done | no sign-in or Guardian page change in this task |
+| Dependency scan | Not applicable: no dependency changes | local |
+
+Command: `GUARDIAN_ACCEPTANCE_REPORT='/Users/mkesharw/Documents/GuardianAgent/data/Adobe Artefacts/DigitalSovereignEDSAustralia_ComplianceReport_2026-08-17.json' bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh --full` - **VERIFIED PASS (exit 0)**. Existing browser outputs were moved aside and restored around the unchanged script.
+
+### Not verified
+**UNKNOWN - owner must supply:** Real IdP/Guardian authentication and behavior after updating the user's running application. No live AWS, deployment, user-report write or running-app restart was performed.
+
+### Rollback
+**PROPOSED:** Reverse only this task's hash-calculation ordering change, its new integrity regression tests and related documentation. Preserve unrelated worktree edits. No report migration is required; affected old exports can be regenerated from a reviewed trusted source.
+
+### Open items and blockers
+**VERIFIED:** Native discovery found no routable Guardian session, including archived sessions, so assistant messaging was unavailable. No Guardian checkout file was modified. **PROPOSED:** Restart/update the backend through the normal workflow; freshly export and reimport a report to exercise the correction. Existing valid reports need no changes.
+
+## 2026-12-08: Restore approved Toolkit automatic security-rule installation
+
+**Classification:** none. **VERIFIED:** The user explicitly requested enabling `adt.autoInstallSecurityRules` after learning the folders' source. Both local Toolkit automation settings are now `true`. The workspace instruction permits Toolkit-managed root `.claude/rules/` and its manifest, while still prohibiting unrelated Claude state, nested artifacts and `.cursor` directories. This supersedes today's earlier cleanup restrictions for the approved rule store only. No application or Guardian contract change; no provider action required.
+
+**VERIFIED receipt:** Settings assertions and `git diff --check` passed. `GUARDIAN_ACCEPTANCE_REPORT='/Users/mkesharw/Documents/GuardianAgent/data/Adobe Artefacts/DigitalSovereignEDSAustralia_ComplianceReport_2026-08-17.json' bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh` PASS: 120 backend tests passed; combined IdP suites 42 passed, 1 skipped; both cached-evidence token shapes and 401/403 denials passed with test-only auth; 14 mocked-Guardian browser tests passed; build and server smoke passed. Existing browser outputs restored. No real sign-in, live deployment or Guardian checkout edit. **UNKNOWN - owner must supply:** Whether the editor has already performed its next automatic installation/check; the settings change does not prove a download occurred. **PROPOSED rollback:** Restore only the prior auto-install override and its corresponding instruction. No routable Guardian session was available for messaging in this task.
+
+## 2026-12-08: Re-enable Toolkit update checking without installing editor artifacts
+
+**Classification:** none. **VERIFIED:** At the user's request, local workspace `adt.autoUpdate.enabled` is now `true`; `adt.autoInstallSecurityRules` remains `false`. The Copilot instruction now prohibits both `.claude` and `.cursor` at every depth. The installed Toolkit reads its manifest from `.claude/rules` and skips update notification/application when rules are not installed; no alternate rule destination is exposed in its settings. Thus checking is enabled, but automatic rule application without a Claude rule store is not supported by this installed version. No application or Guardian contract change; no provider action required.
+
+**VERIFIED receipt:** `GUARDIAN_ACCEPTANCE_REPORT='/Users/mkesharw/Documents/GuardianAgent/data/Adobe Artefacts/DigitalSovereignEDSAustralia_ComplianceReport_2026-08-17.json' bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh` PASS: 120 backend tests passed; combined IdP suites 42 passed, 1 skipped; both real-cache token shapes and 401/403 denials passed with test-only auth; 14 mocked-Guardian browser tests passed; build, server smoke and whitespace passed. Settings assertions and a full checkout scan verified no `.claude` or `.cursor` paths. Existing browser outputs restored. No real sign-in, live deployment or Guardian checkout edits. **PROPOSED rollback:** Set only `adt.autoUpdate.enabled` back to `false` and restore the corresponding instruction. **UNKNOWN - owner must supply:** Whether a future Toolkit supports a non-Claude rule destination. Guardian messaging remains unavailable because no routable session was found.
+
+## 2026-12-08: Remove workspace Claude artifacts and disable automatic regeneration
+
+**Classification:** none. **VERIFIED:** Removed six untracked `.claude` directories, including nested `.cc-writes` remnants. Adobe Developer Toolkit's profile-level auto-install was enabled; local workspace settings now disable `adt.autoInstallSecurityRules` and `adt.autoUpdate.enabled`. Added a repository-wide Copilot instruction prohibiting recreation. Workspace settings remain local under the existing `.vscode/` ignore rule; no application, authentication or Guardian contract behavior changed. No provider action required.
+
+**VERIFIED receipt:** `GUARDIAN_ACCEPTANCE_REPORT='/Users/mkesharw/Documents/GuardianAgent/data/Adobe Artefacts/DigitalSovereignEDSAustralia_ComplianceReport_2026-08-17.json' bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh` PASS: 120 backend tests passed; combined Okta/Authentik IdP suites 42 passed, 1 skipped; both real-cache token shapes and 401/403 denials passed with test-only auth; 14 mocked-Guardian browser tests passed; build, isolated server smoke and whitespace passed. Existing browser outputs restored. Real sign-in not performed; no Guardian checkout edits or live deployment. A full checkout scan (including dependencies, excluding Git internals) found no remaining `.claude` path. Arbitrary external/manual writers are not blocked by editor settings.
+
+**PROPOSED rollback:** Remove only the new workspace-artifact instruction and local Toolkit setting overrides. Do not restore the unwanted folders. **VERIFIED:** No routable Guardian session was found, including archived sessions, so assistant messaging was unavailable. **UNKNOWN - owner must supply:** Any external tool that independently creates Claude state.
+
+## 2026-12-07: Preserve SSP risk fields and compatible editor selections
+
+**Classification:** none
+**From:** OSCAL Reports assistant, repository state `uncommitted`
+**To:** Guardian coding assistant (`/Users/mkesharw/Documents/GuardianAgent`)
+
+### What changed
+**VERIFIED:** SSP extraction/comparison, baseline export preparation and JSON/database export now retain justification and residual risk alongside inherent risk. All three control editors accept lowercase/title-case levels; only changed selections use lowercase. The standard editor exposes Justification. Strict export still excludes custom properties and now warns visibly. Existing unrelated changes and source reports were preserved.
+
+### Effect on the Guardian contract
+**VERIFIED:** No changes to Guardian endpoints, request/response shapes, projection, patches, authentication, groups, hosts or configuration. This correction is in OSCAL's subsequent editor/export paths; no provider change is needed.
+
+### Action requested from Guardian
+**VERIFIED:** None.
+
+### Test receipt
+**VERIFIED:**
+
+| Check | Result | Evidence type |
+| --- | --- | --- |
+| Focused risk + existing comparison/export regressions | 5 suites, 17 passed | real parser, production prepare/export endpoints; synthetic fixtures; mocked DB transport |
+| Full backend suite | 67 suites passed; 607 tests passed, 1 skipped | real code, mocked upstream |
+| Okta + Authentik IdP flows | 5 suites passed; 42 tests passed, 1 skipped (combined counts) | mocked IdPs |
+| Guardian: Okta-shaped and Authentik-shaped tokens | Each: Cloudflare 36 findings / 36 eligible / 36 updated; Okta 172 findings / 142 eligible / 142 updated; Authentik denials 401 missing scope and 403 non-member | real cached assessments, test-only auth; 1,035-control acceptance fixture |
+| Risk editor browser tests | 13 passed | real React components, synthetic controls, mocked auth/validator APIs |
+| Guardian browser workflow | 14 passed | mocked Guardian responses |
+| Build, isolated server smoke, whitespace | PASS | local production build; CSRF 200, fake login 401, providers 200; `git diff --check` |
+| Current source import/comparison/preparation | All 1,194 records retained; all seven risk findings and both review dates verified; source bytes unchanged | read-only actual source, no report output |
+| Manual real sign-in | Okta not done; Authentik not done | not required by this non-auth/non-Guardian-page correction |
+| Dependency scan / ESLint | No dependency changes in this task; ESLint executable unavailable in root/backend/frontend | local |
+
+Command: `GUARDIAN_ACCEPTANCE_REPORT='/Users/mkesharw/Documents/GuardianAgent/data/Adobe Artefacts/DigitalSovereignEDSAustralia_ComplianceReport_2026-08-17.json' bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh --full` - **VERIFIED PASS (exit 0)**. Pre-existing browser output directories were moved aside and restored around the unchanged verification script.
+
+**VERIFIED:** Two earlier gates with the cleaned current report failed only the existing Guardian test `preserves every source control and narrative, including the user acceptance report when supplied`: its serialized-size assertion requires more than 5,142,880 bytes, but the cleaned report has 4,378,432. No test or gate was weakened. The documented larger real acceptance fixture has 5,192,195 bytes and the final complete gate passed.
+
+### Not verified
+**UNKNOWN - owner must supply:** Real Okta/Authentik sign-in and live Guardian authentication. No live AWS, deployment, customer database write or restart of the user's running application was performed.
+
+### Rollback
+**PROPOSED:** Reverse only this entry's risk mappings, editor/strict-warning changes, new risk regression fixtures/tests and related user-guide/changelog entry. Preserve unrelated worktree edits. No source-report migration is needed.
+
+### Open items and blockers
+**VERIFIED:** Native session discovery found no routable Guardian session, including archived sessions, so messaging that assistant was unavailable. No Guardian checkout file was edited. **PROPOSED:** Restart/update the application through the normal approved process, refresh the browser and reload the original report; keep No Additional Properties unchecked to retain custom fields. See [USER_GUIDE.md](USER_GUIDE.md#risk-field-persistence-and-compatibility).
+
+## 2026-11-20: Preview deadline race and actionable timeout diagnostics
+
+**Classification:** informational
+**From:** OSCAL Reports assistant, repository state `uncommitted`
+**To:** Guardian coding assistant (`/Users/mkesharw/Documents/GuardianAgent`)
+
+### What changed
+
+**VERIFIED:** The browser and backend both used 30-second deadlines. `GuardianAssessment.jsx` now allows 90 seconds for preview, so authorization, the bounded provider call and patch transfer can finish before the browser gives up. The backend still allows 30 seconds; Axios timeout codes now become a sanitized HTTP 504 with code `guardian_assessment_timeout`. No automatic retry was added. The unrelated saved-revision notice explicitly says it does not block preview; report content-hash isolation is unchanged.
+
+### Effect on the Guardian contract
+
+**VERIFIED:** No change to Guardian endpoints, payloads, projection, patch validation, tokens, claims, groups, hosts or environment variables. Only OSCAL's browser deadline and consumer-facing errors changed. The provider guide documents a 28-second Lambda timeout; raising the browser deadline does not extend it.
+
+### Action requested from Guardian
+
+**VERIFIED:** No code or deployment change requested. **PROPOSED:** If a live preview still times out, correlate its time with Guardian's assessment API/Lambda logs before proposing a provider fix. No AWS operation was performed here.
+
+### Test receipt
+
+**VERIFIED:**
+
+| Check | Result | Evidence type |
+| --- | --- | --- |
+| Backend full suite | 64 suites passed; 596 tests passed, 1 skipped | real code, mocked upstream |
+| IdP flows: Okta + Authentik | 5 suites passed; 42 tests passed, 1 skipped (combined counts, not per IdP) | mocked IdP |
+| Guardian with Okta-shaped token | PASS: Cloudflare 36 findings / 36 updated; Okta 172 findings / 142 updated | real cached assessments, test-only auth |
+| Guardian with Authentik-shaped token | PASS: same counts; missing-scope denial 401, non-member denial 403 | real cached assessments, test-only auth |
+| Manual real sign-in | Okta: not done; Authentik: not done in this task | user confirmation outstanding |
+| Browser workflow | 14 passed; rerun after strengthening the actual XHR deadline assertion | mocked Guardian responses |
+| Frontend production build; isolated server smoke; diff whitespace | PASS | local |
+| ESLint | unavailable: no installed executable in root, backend or frontend; editor code diagnostics clear | local |
+| Dependency scan | not applicable: no dependency changes | local |
+
+Command run: `GUARDIAN_ACCEPTANCE_REPORT='/Users/mkesharw/Documents/GuardianAgent/data/Adobe Artefacts/DigitalSovereignEDSAustralia_ComplianceReport_2026-08-17.json' bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh --full`.
+**VERIFIED:** Overall gate result PASS (exit 0). The affected browser suite passed again after the test-only refinement. The standalone harness initially refused to run because `GUARDIAN_CHECKOUT` was omitted; rerunning with both required variables passed (exit 0).
+
+### Not verified
+
+**UNKNOWN - owner must supply:** Cause of the reported deployed request's latency, live logs, and success after deploying this patch. No real Okta/Authentik authentication or live Guardian endpoint was exercised. The regression checks the actual 90-second XHR setting and a delayed response with simulated JavaScript time; it does not claim that simulated time advances XHR's native network timer.
+
+### Rollback
+
+**PROPOSED:** Revert this entry's component, backend timeout mapping, tests and troubleshooting paragraph. No persisted revision migration is needed.
+
+### Open items and blockers
+
+**VERIFIED:** Session discovery/messaging tools are not exposed in this session, so the Guardian assistant could not be contacted. No Guardian checkout file was modified. **PROPOSED:** After deploying/restarting the OSCAL application, retry preview with each configured IdP and confirm the result. If it still fails, provide the new message, selected provider and request time, without tokens or report contents.
+
 ## 2026-11-13: Release 2.1.1 (versions, documentation, restored script modes, test helper fixes)
 
 **Classification:** none

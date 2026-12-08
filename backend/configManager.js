@@ -1,6 +1,8 @@
 /**
  * Copyright 2025 Adobe. All rights reserved.
  * Copyright (c) 2025 Mukesh Kesharwani
+ * Concept: Mukesh Kesharwani
+ * Contact: mukesh.kesharwani@adobe.com
  *
  * Licensed under the MIT License. See LICENSE file for details.
  */
@@ -8,6 +10,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { atomicWriteJSON } from './utils/atomicWrite.js';
+import { validateGuardianSettings } from './guardianSettings.js';
 import {
   isAwsSmMode,
   isSmPointer,
@@ -939,7 +942,7 @@ async function resetConfig() {
  * Validate configuration structure
  */
 function validateConfig(config) {
-  const errors = [];
+  const errors = validateGuardianSettings(config.guardianConfig);
   
   // Validate AWS gateway URL if enabled
   if (config.apiGateways?.aws?.enabled && config.apiGateways.aws.url) {
@@ -1018,4 +1021,3 @@ export {
   configExists,
   DEFAULT_CONFIG
 };
-

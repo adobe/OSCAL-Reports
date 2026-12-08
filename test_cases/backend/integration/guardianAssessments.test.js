@@ -119,6 +119,20 @@ describe('real Guardian assessment adapter', () => {
       await expect(service.assessment(session, selection)).rejects.toMatchObject({ status });
     }
   });
+  it.each(['ECONNABORTED', 'ETIMEDOUT'])('returns a safe, actionable preview timeout for %s without retrying', async code => {
+    upstream.mockRejectedValue(Object.assign(new Error('private upstream content must not leak'), { code }));
+    const response = await request(app).post('/api/guardian/assessments/preview')
+      .set('Authorization', 'Bearer test-session').send({ ...selection,
+        ssp: { 'system-security-plan': { uuid: 'test-ssp' } },
+        assessmentHash: 'a'.repeat(64), bindUnlinkedAssessment: false, returnPatch: true });
+    expect(response.status).toBe(504);
+    expect(response.body.code).toBe('guardian_assessment_timeout');
+    expect(response.body.error).toContain('No report changes were applied');
+    expect(response.body.error).toContain('assessment API logs');
+    expect(JSON.stringify(response.body)).not.toContain('private upstream');
+    expect(upstream).toHaveBeenCalledTimes(1);
+    expect(upstream.mock.calls[0][0].timeout).toBe(30000);
+  });
   it('finalizes large full reports locally but refuses to forward them to the bounded provider', async () => {
     const ssp = { 'system-security-plan': { uuid: 'test', description: 'x'.repeat(5 * 1024 * 1024) } };
     const response = await request(app).post('/api/guardian/assessments/preview').set('Authorization', 'Bearer test-session')

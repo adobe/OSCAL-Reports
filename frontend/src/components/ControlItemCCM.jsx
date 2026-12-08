@@ -1,6 +1,8 @@
 /**
  * Copyright 2025 Adobe. All rights reserved.
  * Copyright (c) 2025 Mukesh Kesharwani
+ * Concept: Mukesh Kesharwani
+ * Contact: mukesh.kesharwani@adobe.com
  *
  * Licensed under the MIT License. See LICENSE file for details.
  */
@@ -645,12 +647,12 @@ function ControlItemCCM({ control, isExpanded, onToggle, onUpdate, allControls =
                     <select
                       id={`risk-rating-${control.id}`}
                       className="form-control"
-                      value={control.riskRating || ''}
+                      value={String(control.riskRating || '').toLowerCase()}
                       onChange={(e) => handleChange('riskRating', e.target.value)}
                     >
                       <option value="">Select risk level...</option>
                       {RISK_LEVELS.map(level => (
-                        <option key={level} value={level}>{level}</option>
+                        <option key={level} value={level.toLowerCase()}>{level}</option>
                       ))}
                     </select>
                   </div>
@@ -660,12 +662,12 @@ function ControlItemCCM({ control, isExpanded, onToggle, onUpdate, allControls =
                     <select
                       id={`residual-risk-${control.id}`}
                       className="form-control"
-                      value={control.residualRisk || ''}
+                      value={String(control.residualRisk || '').toLowerCase()}
                       onChange={(e) => handleChange('residualRisk', e.target.value)}
                     >
                       <option value="">Select risk level...</option>
                       {RISK_LEVELS.map(level => (
-                        <option key={level} value={level}>{level}</option>
+                        <option key={level} value={level.toLowerCase()}>{level}</option>
                       ))}
                     </select>
                   </div>
@@ -716,4 +718,3 @@ function ControlItemCCM({ control, isExpanded, onToggle, onUpdate, allControls =
 }
 
 export default ControlItemCCM;
-

@@ -21,8 +21,25 @@ Comparison. It is included in production builds; it is not the isolated
 
 1. Your loaded SSP is preselected as the source; the original file is never
    modified.
-2. Select an authorized provider/target and load its existing assessment runs.
-   Continue through **Load more runs** when a pagination cursor is present.
+2. Select an authorized provider/target and use **Load assessment runs**.
+   Each click loads at most **365 new unique runs**, automatically following
+   pagination and empty intermediate pages until that batch is full or history
+   ends. This is a record limit, not a 365-day date filter.
+   Each batch is sorted by `generatedAt`, newest first; **Load more runs**
+   appends the next independently sorted batch below earlier batches without
+   reordering them. Storage-key order is not date order, so the first batch is
+   not necessarily the newest 365 runs overall.
+   Equal timestamps use run ID order; unknown dates stay at the bottom of their
+   batch as **Unknown date**. Progress shows the current batch's count.
+   Unused records from a partially consumed page are buffered for the next
+   click, even when the provider cursor is null. Changing targets or restarting
+   **Load assessment runs** clears the buffer.
+   A secondary 100-page guard still bounds sparse histories. If the scan pauses
+   or a later request fails, loaded results, unused records and the continuation
+   are retained, with an explicit incomplete-list warning. **Load more runs**
+   resumes from that point; newer runs may remain undiscovered.
+   Repeated cursors stop with an error instead of looping. An empty page alone
+   is not treated as an empty history.
 3. Fetch a specific run. Findings and the OSCAL assessment-results download
    remain separate from the SSP until confirmation.
 4. For an assessment without an SSP UUID, explicitly authorize initial
@@ -50,6 +67,14 @@ that are unsafe in file names are replaced with `_`. The unchanged source downlo
 **Revisions belong to a report.** The saved revision is tied to the report it was built on (a content hash), so a revision saved for a different report is
 never offered for **Continue** or **Download**; the page says so instead. Revisions saved by an earlier version carry no hash and are not matched; run the
 workflow again to create one. Reopening the same report continues from its saved revision.
+
+**Preview timeouts.** An unrelated saved-revision notice is informational and does
+not block previewing the report currently loaded. The browser allows 90 seconds
+for authorization, the backend's bounded 30-second Guardian request and patch
+transfer. A timeout applies no report changes and is not retried automatically.
+You can request the read-only preview again. If it persists, ask the administrator
+to correlate the OSCAL backend timeout with Guardian's assessment API logs;
+increasing the browser wait cannot fix a provider-side timeout.
 
 The latest confirmed revision and its original source are stored in IndexedDB
 under the signed-in OSCAL user ID. This supports the supplied report, which
@@ -173,8 +198,56 @@ Use `npm run dev` for normal behavior.
 
 ## Backend configuration
 
-Assessment retrieval is disabled by default. Configure these on the **backend**
-using the approved runtime mechanism, restart it, and obtain a fresh Okta login:
+Assessment retrieval is disabled by default. Platform Admins can configure it in
+**Platform Settings > Guardian Agent API and Information Catalogue Store > Guardian
+Assessment Fetch**. The runtime variables below remain deployment/bootstrap
+defaults; approved GUI overrides take precedence.
+
+### Configure from Platform Settings
+
+- The form shows effective values and whether they come from saved settings,
+  environment defaults, inherited settings or built-in defaults. It supports
+  one active configuration per OSCAL deployment, not geography profiles.
+- Configure the Okta and/or Generic SSO assessment endpoints and exact lowercase
+  allowed hostnames. Endpoints must use public HTTPS, end in `/v1/guardian` and
+  contain no credentials, query, fragment or traversal. Redirect following,
+  private-network access and DNS-rebinding protections remain enforced at request time.
+- Enter lists one value per line. Target rows provide a Cloudflare/Okta dropdown,
+  an identifier, a label and exact approved permission groups. Privileged group
+  phrases retain the existing case-insensitive substring matching behavior.
+- Configure Guardian-specific Generic SSO issuer, JWKS URL, client ID, scope and
+  maximum token age (integer 60-3600 seconds, default 600). Blank optional identity
+  overrides inherit the shared SSO deployment defaults where available. These
+  settings do not update the actual SSO sign-in provider; identities must agree
+  with the independently configured **SSO Integration** tab.
+  Reopening and saving settings preserves blank overrides instead of pinning
+  their currently inherited values.
+- Okta issuer, JWKS URL, audience, client ID and scopes are also editable. These
+  identity settings are shared with **Apply SSP to Guardian** if it is enabled;
+  its enable flag, write targets and payload contract remain separately controlled.
+  Saves also validate that enabled SSP submission remains configured, even when
+  assessment fetch is disabled.
+- **Save Settings** validates the complete enabled configuration on the server,
+  atomically saves `guardianConfig` in the same persistent application
+  configuration as other platform settings, and verifies the write. Invalid
+  submissions leave the previous configuration unchanged. Keep this configuration
+  on the existing persistent deployment volume.
+- Saved changes affect subsequent operations without restarting the backend.
+  Identity, group, scope or token-age changes may require signing out and in again.
+  Changing the local token-age limit does not change Guardian's owner-approved
+  server limit or Authentik's access-token validity.
+- **Use deployment defaults**, followed by **Save Settings**, removes all GUI
+  overrides. It does not erase deployment defaults or disable a feature enabled
+  by those defaults. Existing environment and deployment YAML files are never
+  rewritten by the form. Development-only loopback settings are not GUI-editable.
+- No passwords, client secrets or tokens belong in this form. Only Platform Admins
+  can read/update the settings API. Responses are not cached; configuration audit
+  events record outcome and field names, not values. Credential-bearing URLs and
+  unsupported target metadata in malformed existing configuration are not
+  exposed by the new Guardian settings response.
+
+For infrastructure-managed defaults, configure these on the **backend** using the
+approved runtime mechanism, restart it, and obtain a fresh sign-in:
 
 | Variable | Requirement |
 | --- | --- |
@@ -338,7 +411,11 @@ Until that approval/configuration exists, the visible UI reports the
 disabled/configuration/authentication blocker. No synthetic findings,
 aggregate-metric fallback or service token is substituted.
 
-Disable `OSCAL_GUARDIAN_ASSESSMENTS_ENABLED` and restart the backend to roll
-back provider calls. Existing login, report editing and exports remain
+To stop provider calls, disable **Enable Guardian assessment fetch** in Platform
+Settings and save. For an environment-managed deployment, first remove GUI
+overrides with **Use deployment defaults** and save, then disable
+`OSCAL_GUARDIAN_ASSESSMENTS_ENABLED` and restart the backend. A saved GUI enable
+override otherwise takes precedence over that deployment default.
+Existing login, report editing and exports remain
 available. Previously exported copies are independent; browser-local
 Guardian revisions remain available for download.

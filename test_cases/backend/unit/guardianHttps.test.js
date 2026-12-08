@@ -8,6 +8,9 @@ const lookup = jest.fn();
 const send = jest.fn();
 jest.unstable_mockModule('node:dns/promises', () => ({ lookup }));
 jest.unstable_mockModule('axios', () => ({ default: { request: send } }));
+jest.unstable_mockModule('../../../backend/guardianSettingsStore.js', () => ({
+  readGuardianEnvironment: () => process.env,
+}));
 const { publicHttpsRequest } = await import('../../../backend/guardianService.js');
 
 beforeEach(() => {

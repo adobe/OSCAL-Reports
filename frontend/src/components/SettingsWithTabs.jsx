@@ -65,7 +65,7 @@ function SettingsWithTabs({ onClose }) {
           className={`settings-tab-btn ${activeTab === 'api-gateway' ? 'active' : ''}`}
           onClick={() => setActiveTab('api-gateway')}
         >
-          🌐 API Gateways and Information Catalogue Store
+          🌐 Guardian Agent API and Information Catalogue Store
         </button>
         <button
           className={`settings-tab-btn ${activeTab === 'sso' ? 'active' : ''}`}
@@ -125,4 +125,3 @@ function SettingsWithTabs({ onClose }) {
 }
 
 export default SettingsWithTabs;
-

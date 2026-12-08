@@ -1,6 +1,8 @@
 /**
  * Copyright 2025 Adobe. All rights reserved.
  * Copyright (c) 2025 Mukesh Kesharwani
+ * Concept: Mukesh Kesharwani
+ * Contact: mukesh.kesharwani@adobe.com
  *
  * Licensed under the MIT License. See LICENSE file for details.
  */
@@ -119,8 +121,10 @@ import {
   stripTrailingSlashes as stripGenericTrailingSlashes,
 } from './auth/genericOidc.js';
 import { authenticate, authorize, requireRole, optionalAuth } from './auth/middleware.js';
-import { guardianService } from './guardianService.js';
-import { guardianAssessmentService } from './guardianAssessments.js';
+import { guardianService, readGuardianConfig, readGuardianIdentityConfig } from './guardianService.js';
+import { guardianAssessmentService, readGuardianAssessmentConfig, readGenericSsoConfig } from './guardianAssessments.js';
+import { applyGuardianSettings } from './guardianSettings.js';
+import { readGuardianEnvironment } from './guardianSettingsStore.js';
 import { guardianJsonMiddleware, registerGuardianRoutes } from './guardianRoutes.js';
 import { ROLES, PERMISSIONS } from './auth/roles.js';
 import { 
@@ -1487,7 +1491,7 @@ app.get('/api/auth/oidc/generic-oidc/authorize', async (req, res) => {
     const codeVerifier = generateGenericCodeVerifier();
     const codeChallenge = computeGenericCodeChallenge(codeVerifier);
     const state = createSignedGenericOidcState(redirectUri, clientSecret, codeVerifier);
-    const scope = genericAuthorizeScope(provider.scope);
+    const scope = genericAuthorizeScope(provider.scope, readGuardianEnvironment());
     const tlsRelaxed = isGenericOidcTlsRelaxed(provider);
     const probe = await probeOidcDiscovery(provider.discoveryUrl, tlsRelaxed);
     const discovery = probe.discovery;
@@ -3174,6 +3178,7 @@ app.get('/api/settings/runtime', authenticate, (req, res) => {
 
 // Full settings (Platform Admin only; secrets masked)
 app.get('/api/settings', authenticate, authorize(PERMISSIONS.EDIT_SETTINGS), (req, res) => {
+  res.set('Cache-Control', 'no-store');
   try {
     const raw = loadConfig();
     const config = buildAdminSettingsResponse(raw, req.user);
@@ -3191,7 +3196,8 @@ app.get('/api/settings', authenticate, authorize(PERMISSIONS.EDIT_SETTINGS), (re
 // Save settings (Platform Admin only)
 app.post('/api/settings', authenticate, authorize(PERMISSIONS.EDIT_SETTINGS), async (req, res) => {
   try {
-    const incomingConfig = req.body;
+    const incomingConfig = { ...req.body };
+    delete incomingConfig.guardianSettings;
     
     // Load existing config to merge with
     const existingConfig = loadConfig();
@@ -3247,7 +3253,27 @@ app.post('/api/settings', authenticate, authorize(PERMISSIONS.EDIT_SETTINGS), as
     
     // Validate configuration
     const validation = validateConfig(newConfig);
+    if (validation.valid && Object.hasOwn(incomingConfig, 'guardianConfig')) {
+      try {
+        const guardianEnv = applyGuardianSettings(newConfig.guardianConfig);
+        readGuardianConfig(guardianEnv);
+        const assessment = readGuardianAssessmentConfig(guardianEnv);
+        if (assessment?.url) readGuardianIdentityConfig(guardianEnv);
+        if (assessment && (guardianEnv.OSCAL_GUARDIAN_GENERIC_SSO_ASSESSMENTS_URL ||
+          guardianEnv.OSCAL_GUARDIAN_GENERIC_SSO_ISSUER || guardianEnv.OSCAL_GUARDIAN_GENERIC_SSO_SCOPE) &&
+          !readGenericSsoConfig(guardianEnv)) {
+          validation.errors.push('genericSsoScope: configure the Generic SSO issuer, client ID and approved Guardian scope before enabling fetch.');
+        }
+      } catch (error) {
+        validation.errors.push(error.code === 'guardian_assessments_unavailable'
+          ? error.message : 'Guardian configuration is invalid.');
+      }
+      validation.valid = validation.errors.length === 0;
+    }
     if (!validation.valid) {
+      if (Object.hasOwn(incomingConfig, 'guardianConfig')) {
+        logSettingsAccess('guardian_settings_post', req.user, 'failure', { reason: 'invalid_configuration' });
+      }
       console.error('❌ Validation failed:', validation.errors);
       return res.status(400).json({ 
         error: 'Invalid configuration',
@@ -3275,6 +3301,11 @@ app.post('/api/settings', authenticate, authorize(PERMISSIONS.EDIT_SETTINGS), as
       const savedConfig = loadConfig();
       console.log('✅ Verified saved publishedSoaUrl:', savedConfig.publishedSoaUrl);
       logSettingsAccess('settings_post', req.user, 'success');
+      if (Object.hasOwn(incomingConfig, 'guardianConfig')) {
+        logSettingsAccess('guardian_settings_post', req.user, 'success', {
+          fields: Object.keys(incomingConfig.guardianConfig),
+        });
+      }
       if (saveResult.configPath) {
         console.log(JSON.stringify({
           level: 'info',
@@ -4221,7 +4252,7 @@ function sanitizeOSCALString(value, useDefault = true) {
   // OSCAL pattern validation: ^\S(.*\S)?$
   // This means: starts with non-whitespace, ends with non-whitespace
   // The standard trim() should handle this, but let's be extra safe
-  const oscalPattern = /^\S(.*\S)?$/;
+  const oscalPattern = /^\S(.*\S)?$/s;
   
   if (!oscalPattern.test(cleaned)) {
     // This shouldn't happen after trim(), but if it does, it means
@@ -4729,6 +4760,8 @@ app.post('/api/generate-ssp', async (req, res) => {
               'apiResponseData': 'api-response-data',
               'apiDataHistory': 'api-data-history',
               'riskRating': 'risk-rating',
+              'residualRisk': 'residual-risk',
+              'justification': 'justification',
               'frameworks': 'frameworks',
               'compensatingControls': 'compensating-controls',
               'exceptions': 'exceptions'
@@ -6623,4 +6656,3 @@ if (process.env.NODE_ENV !== 'test') {
     // Do not process.exit(1) so ALB health checks can succeed and 502 is avoided
   });
 }
-

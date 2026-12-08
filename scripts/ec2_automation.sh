@@ -64,6 +64,21 @@ INSTALLER_S3_EXCLUDES=(
   'node_modules/**'
   '.git/**'
   '.cursor/**'
+  '.claude/**'
+  '.codex/**'
+  '*/.cursor/**'
+  '*/.claude/**'
+  '*/.codex/**'
+  '.env'
+  '.env.*'
+  '*/.env'
+  '*/.env.*'
+  '.vscode/**'
+  '.scout/**'
+  '.DS_Store'
+  '*/.DS_Store'
+  'test-results/**'
+  '.playwright-mcp/**'
   '.githooks/**'
   '.validation/**'
   '.github/**'
@@ -257,6 +272,7 @@ sync_from_s3_installer_and_restart() {
   for x in "${INSTALLER_S3_EXCLUDES[@]}"; do
     exargs+=(--exclude "$x")
   done
+  exargs+=(--include 'config/catalogues/**' --include 'config/constants/**')
 
   if ! sudo chown -R "${S3_SYNC_CHOWN_USER}:${S3_SYNC_CHOWN_GROUP}" "$APP_DIR" 2>/dev/null; then
     otel_log error "chown before S3 sync failed (sudo?)" "failure" "\"event.action\":\"s3_installer_sync\""
@@ -296,12 +312,13 @@ sync_from_s3_installer_and_restart() {
     fi
   done
 
-  # Remove stale installer config except catalogues (required for Vite build).
-  sudo find "${APP_DIR}/config" -mindepth 1 -maxdepth 1 ! -name catalogues -exec rm -rf {} + 2>/dev/null || true
+  # Keep shared build inputs; runtime configuration lives on the data volume.
+  sudo find "${APP_DIR}/config" -mindepth 1 -maxdepth 1 ! -name catalogues ! -name constants -exec rm -rf {} + 2>/dev/null || true
 
   if ! sudo -u "$S3_SYNC_CHOWN_USER" bash -c "set -e
     export PATH=\"/usr/bin:/usr/local/bin:\$PATH\"
     cd \"$APP_DIR\"
+    node scripts/check-node-runtime.mjs || exit 1
     npm install --no-audit --no-fund
     (cd backend && npm install --no-audit --no-fund)
     (cd frontend && npm install --no-audit --no-fund && npm run build)

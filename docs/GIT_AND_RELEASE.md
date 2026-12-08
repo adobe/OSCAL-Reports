@@ -757,12 +757,9 @@ Legacy remotes (`adobe`, `personal`, `keekar2022/OSCAL-Reports`, `AdobeManagedSe
 
 ### One-time cutover (local clone)
 
-```bash
-./scripts/git/migrate-remote-to-adobe.sh        # reconfigure remotes only
-./scripts/git/migrate-remote-to-adobe.sh --push # also push branches (requires auth)
-```
-
-Or manually:
+The original one-time migration helper has been retired. Existing clones already
+using `origin` at `adobe/OSCAL-Reports` need no migration. For an older clone,
+review its remotes and configure the canonical remote manually:
 
 ```bash
 git remote remove adobe personal all 2>/dev/null || true
