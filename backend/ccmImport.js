@@ -8,6 +8,7 @@
  * Contact: mukesh.kesharwani@adobe.com
  */
 import ExcelJS from 'exceljs';
+import unzipperSecurity from './scripts/patch-unzipper.cjs';
 import { getDefaultSystemStatus } from './utils/constants.js';
 import {
   CCM_JUNE_2026,
@@ -17,6 +18,9 @@ import {
 } from './utils/acscTemplateSchemas.js';
 import { isIsmPrinciple } from './utils/acscControlClassifier.js';
 import { INFO_SHEET_SYSTEM_FIELDS } from './utils/acscExcelBuilder.js';
+
+// Direct node/Docker starts must also reject installs that skipped the security postinstall.
+unzipperSecurity.verifyInstalledDependencies();
 
 /**
  * @param {Buffer} buffer

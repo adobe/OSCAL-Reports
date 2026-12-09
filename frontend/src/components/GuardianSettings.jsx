@@ -26,6 +26,11 @@ const sections = [
     ['oktaScopes', 'Guardian Okta scopes', 'scopes'],
   ]],
 ];
+const sectionIcons = {
+  'Assessment endpoints': '🌐',
+  'Generic SSO / Authentik identity': '🔐',
+  'Okta identity': '🔑',
+};
 const list = value => value === '' ? [] : value.split('\n').map(item => item.trim());
 const text = value => Array.isArray(value) ? value.join('\n') : value ?? '';
 
@@ -39,8 +44,20 @@ export default function GuardianSettings({ snapshot, overrides, onChange, disabl
     targets.map((target, position) => position === index ? { ...target, [field]: next } : target));
 
   return (
-    <section className="settings-section" aria-labelledby="guardian-settings-title">
-      <h3 id="guardian-settings-title">Guardian Assessment Fetch</h3>
+    <section className="settings-section guardian-settings" aria-labelledby="guardian-settings-title">
+      <div className="section-header">
+        <div className="section-title">
+          <h3 id="guardian-settings-title"><span aria-hidden="true">🛡️ </span>Guardian Assessment Fetch</h3>
+          <label className="toggle-switch">
+            <input id="guardian-enabled" type="checkbox" aria-label="Enable Guardian assessment fetch"
+              checked={value('enabled') === true} disabled={disabled}
+              onChange={event => update('enabled', event.target.checked)} />
+            <span className="toggle-slider" aria-hidden="true"></span>
+            <span className="toggle-label">{value('enabled') === true ? 'Enabled' : 'Disabled'}</span>
+          </label>
+        </div>
+      </div>
+      <p>Current source: {snapshot.sources.enabled}</p>
       <p>One active configuration for this deployment. Saved overrides take precedence over deployment defaults;
         environment and deployment YAML files are not rewritten.</p>
       <p>These settings do not grant access in Guardian. Its administrator must approve the endpoints, identities,
@@ -52,16 +69,11 @@ export default function GuardianSettings({ snapshot, overrides, onChange, disabl
       <form ref={formRef} onSubmit={event => event.preventDefault()}>
         <fieldset disabled={disabled}>
           <legend>Guardian connection</legend>
-          <div className="form-group">
-            <label htmlFor="guardian-enabled">
-              <input id="guardian-enabled" type="checkbox" checked={value('enabled') === true}
-                onChange={event => update('enabled', event.target.checked)} />
-              Enable Guardian assessment fetch
-            </label>
-            <small>Current source: {snapshot.sources.enabled}</small>
-          </div>
           {sections.map(([title, fields]) => <fieldset key={title}>
-            <legend>{title}</legend>
+            <legend className="section-header guardian-section-heading">
+              <span aria-hidden="true">{sectionIcons[title]}</span>
+              <span>{title}</span>
+            </legend>
             {title === 'Assessment endpoints' && <p>Use HTTPS endpoints ending in /v1/guardian.
               Enter one hostname or group phrase per line. Privileged group matching retains the existing
               case-insensitive "contains" behavior. Blank Generic SSO endpoint/identity overrides inherit

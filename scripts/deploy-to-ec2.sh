@@ -739,22 +739,16 @@ INSTALLERSYNC
     fi
     if [ -d \"\$APP/scripts/debug\" ]; then
       sudo mkdir -p /opt/oscal/scripts/debug
-      for _dbg in update-pass-credential.sh backup-config-to-s3.sh sync-config-from-s3-newest.sh; do
+      for _dbg in update-pass-credential.sh backup-config-to-s3.sh sync-config-from-s3-newest.sh reactivate-admin.sh sync-consolidation-script.sh; do
         if [ -f \"\$APP/scripts/debug/\$_dbg\" ]; then
           sudo cp \"\$APP/scripts/debug/\$_dbg\" /opt/oscal/scripts/debug/
           sudo chmod +x \"/opt/oscal/scripts/debug/\$_dbg\"
         fi
       done
     fi
-    for f in sync-consolidation-script.sh consolidate-users.sh; do
-      if [ -f \"\$APP/scripts/\$f\" ]; then
-        sudo cp \"\$APP/scripts/\$f\" /opt/oscal/scripts/
-        sudo chmod +x \"/opt/oscal/scripts/\$f\"
-      fi
-    done
-    if [ -f \"\$APP/scripts/reactivate-admin.sh\" ]; then
-      sudo cp \"\$APP/scripts/reactivate-admin.sh\" /opt/oscal/scripts/
-      sudo chmod +x /opt/oscal/scripts/reactivate-admin.sh
+    if [ -f \"\$APP/scripts/consolidate-users.sh\" ]; then
+      sudo cp \"\$APP/scripts/consolidate-users.sh\" /opt/oscal/scripts/
+      sudo chmod +x /opt/oscal/scripts/consolidate-users.sh
     fi
     sudo chown -R ${SSH_USER}:${SVC_GROUP} /opt/oscal
   "

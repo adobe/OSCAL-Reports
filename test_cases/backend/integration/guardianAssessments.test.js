@@ -200,8 +200,13 @@ describe('consumer assessment and stateless preview validation', () => {
     expect(await reliable({ truncated: false, errorCount: 2 })).toBe(false);
     expect(await reliable({ truncated: false, zonesScanned: 8, zonesTotal: 9 })).toBe(false);
   });
-  it('preserves every source control and narrative, including the user acceptance report when supplied', async () => {
+  it.each(['selected source', 'large source'])('preserves every source control and narrative (%s)', async mode => {
     const source = sourceReport();
+    if (mode === 'large source') {
+      source['system-security-plan']['control-implementation'].description =
+        'Large-report regression narrative. '.repeat(170000);
+      expect(Buffer.byteLength(JSON.stringify(source))).toBeGreaterThan(5 * 1024 * 1024);
+    }
     const original = JSON.stringify(source);
     const ssp = structuredClone(source);
     const rows = ssp['system-security-plan']['control-implementation']['implemented-requirements'];
@@ -213,11 +218,8 @@ describe('consumer assessment and stateless preview validation', () => {
       changes: [{ controlId: rows[0]['control-id'], before, after: rows[0].props }] };
     expect(await validateGuardianPreview(body, source, body.assessmentHash)).toBe(body);
     expect(JSON.stringify(source)).toBe(original);
-    if (process.env.GUARDIAN_ACCEPTANCE_REPORT) {
-      expect(rows.length).toBeGreaterThan(0);
-      expect(rows).toHaveLength(source['system-security-plan']['control-implementation']['implemented-requirements'].length);
-      expect(Buffer.byteLength(original)).toBeGreaterThan(5 * 1024 * 1024 - 100000);
-    }
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows).toHaveLength(source['system-security-plan']['control-implementation']['implemented-requirements'].length);
     rows[0].description = 'Unauthorized narrative replacement';
     await expect(validateGuardianPreview({ ...body, outputHash: await sha256Json(ssp) }, source, body.assessmentHash))
       .rejects.toThrow('narrative');

@@ -13,7 +13,9 @@ import { buildAuthenticatedJsonHeaders } from '../utils/authenticatedFetch.js';
 import './Settings.css';
 import GuardianSettings from './GuardianSettings.jsx';
 
-function Settings() {
+function Settings({ integration = 'guardian' }) {
+  const isGuardian = integration === 'guardian';
+  const title = isGuardian ? '🌐 Guardian Agent Integration' : '☁️ API Gateway Configuration';
   const { canEditSettings, getAuthConfig, logout } = useAuth();
   const [gateways, setGateways] = useState({
     aws: {
@@ -55,6 +57,9 @@ function Settings() {
 
       if (config.apiGateways) {
         setGateways(config.apiGateways);
+        if (!isGuardian) {
+          localStorage.setItem('apiGateways', JSON.stringify(config.apiGateways));
+        }
       }
 
       if (config.lastModified) {
@@ -94,26 +99,25 @@ function Settings() {
 
     try {
       // Validate URLs if enabled (client-side validation before sending)
-      if (gateways.aws.enabled && gateways.aws.url) {
+      if (!isGuardian && gateways.aws.enabled && gateways.aws.url) {
         try {
-          new URL(gateways.aws.url);
+          new window.URL(gateways.aws.url);
         } catch (e) {
           throw new Error('Invalid AWS API Gateway URL');
         }
       }
 
-      if (gateways.azure.enabled && gateways.azure.url) {
+      if (!isGuardian && gateways.azure.enabled && gateways.azure.url) {
         try {
-          new URL(gateways.azure.url);
+          new window.URL(gateways.azure.url);
         } catch (e) {
           throw new Error('Invalid Azure API Gateway URL');
         }
       }
 
-      const config = {
-        apiGateways: gateways,
-        ...(guardianSettings ? { guardianConfig: guardianOverrides } : {}),
-      };
+      const config = isGuardian
+        ? (guardianSettings ? { guardianConfig: guardianOverrides } : {})
+        : { apiGateways: gateways };
       
       const response = await axios.post('/api/settings', config, getAuthConfig());
       
@@ -142,7 +146,9 @@ function Settings() {
         }
         
         // Dispatch event to notify other components
-        window.dispatchEvent(new Event('gatewaysUpdated'));
+        if (!isGuardian) {
+          window.dispatchEvent(new window.Event('gatewaysUpdated'));
+        }
         
         // Reload settings from server to ensure UI is in sync
         await loadSettings();
@@ -188,8 +194,7 @@ function Settings() {
       return;
     }
     try {
-      // eslint-disable-next-line no-new
-      new URL(url);
+      new window.URL(url);
     } catch {
       setSaveMessage(`❌ Invalid URL for ${provider.toUpperCase()} gateway`);
       setTimeout(() => setSaveMessage(''), 6000);
@@ -232,7 +237,7 @@ function Settings() {
     return (
       <div className="settings-container">
         <div className="settings-header">
-          <h2>🌐 Guardian Agent API and Information Catalogue Store</h2>
+          <h2>{title}</h2>
           <p className="settings-subtitle">Loading settings from server...</p>
           <p className="settings-subtitle" style={{ fontSize: '0.85rem', color: '#d97706', marginTop: '0.5rem', fontWeight: '500' }}>
             🔒 <strong>Administrator Access Only:</strong> This page can only be modified by the platform Administrator
@@ -248,8 +253,10 @@ function Settings() {
   return (
     <div className="settings-container">
       <div className="settings-header">
-        <h2>🌐 Guardian Agent API and Information Catalogue Store</h2>
-        <p className="settings-subtitle">Configure AWS and Azure API Gateway endpoints for automated control monitoring. Use <strong>Test Connection</strong> with the URL in the form (no save required); save when you want to persist settings.</p>
+        <h2>{title}</h2>
+        <p className="settings-subtitle">{isGuardian
+          ? 'Configure Guardian assessment endpoints, identities and authorized targets. Save Settings to apply changes.'
+          : 'Configure AWS and Azure API Gateway endpoints for automated control monitoring. Test Connection uses the URL in the form without saving; Save Settings persists changes.'}</p>
         <p className="settings-subtitle" style={{ fontSize: '0.85rem', color: '#718096', marginTop: '0.5rem' }}>
           💾 <strong>Server-side storage:</strong> Settings are saved on the server and persist across deployments
         </p>
@@ -313,6 +320,7 @@ function Settings() {
       )}
 
       <div className="settings-content">
+        {!isGuardian && <>
         {/* AWS API Gateway */}
         <div className="settings-section">
           <div className="section-header">
@@ -384,11 +392,6 @@ function Settings() {
               </button>
             </div>
 
-            <div className="info-box">
-              <strong>ℹ️ How it works:</strong>
-              <p>When you configure an AWS API Gateway here, the application will route API calls through your gateway. Authentication is handled by the gateway using IAM, Cognito, or API keys configured on AWS.</p>
-              <p><strong>No credentials are stored in this application.</strong></p>
-            </div>
           </div>
         </div>
 
@@ -443,15 +446,11 @@ function Settings() {
               </button>
             </div>
 
-            <div className="info-box">
-              <strong>ℹ️ How it works:</strong>
-              <p>When you configure an Azure API Gateway here, the application will route API calls through your gateway. Authentication is handled by the gateway using Azure AD, subscription keys, or OAuth2 configured on Azure.</p>
-              <p><strong>No credentials are stored in this application.</strong></p>
-            </div>
           </div>
         </div>
+        </>}
 
-        {guardianSettings && <GuardianSettings
+        {isGuardian && guardianSettings && <GuardianSettings
           snapshot={guardianSettings} overrides={guardianOverrides} onChange={setGuardianOverrides}
           disabled={isReadOnly || isSaving || loadFailed} formRef={guardianForm}
         />}
@@ -470,7 +469,7 @@ function Settings() {
         </div>
 
         {/* Instructions */}
-        <div className="settings-section">
+        {!isGuardian && <div className="settings-section">
           <h3>📖 How to Use API Gateway</h3>
           <div className="info-box">
             <h4>1. Configure Your API Gateway</h4>
@@ -484,14 +483,13 @@ function Settings() {
 
             <h4>Benefits:</h4>
             <ul>
-              <li>✅ No credentials stored in the application</li>
               <li>✅ Authentication managed by cloud provider</li>
               <li>✅ Centralized access control and logging</li>
               <li>✅ Supports IAM roles, OAuth2, API keys</li>
               <li>✅ Automatic credential rotation</li>
             </ul>
           </div>
-        </div>
+        </div>}
       </div>
     </div>
   );

@@ -5,8 +5,8 @@
 
 ## User workflow
 
-On **Update Existing Assessment** and **Analyse Changes/Improvements in Solution**,
-select an OSCAL SSP and click **Load Existing Report**. The app asks whether to
+On **Update & Analyse Existing Assessment**, select an OSCAL SSP and click
+**Load Existing Report**. The app asks whether to
 fetch assessment data from Guardian Agent. **No** continues the existing
 catalog-selection sequence unchanged. **Yes** opens the Guardian workflow below
 for the selected report; after you confirm and use the saved revision, the
@@ -199,7 +199,7 @@ Use `npm run dev` for normal behavior.
 ## Backend configuration
 
 Assessment retrieval is disabled by default. Platform Admins can configure it in
-**Platform Settings > Guardian Agent API and Information Catalogue Store > Guardian
+**Platform Settings > Guardian Agent Integration > Guardian
 Assessment Fetch**. The runtime variables below remain deployment/bootstrap
 defaults; approved GUI overrides take precedence.
 

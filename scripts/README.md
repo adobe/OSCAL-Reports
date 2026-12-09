@@ -23,14 +23,27 @@ keyless SSM Session Manager for interactive access, not SSH.
 - [`scripts/ci/`](ci/) — CI helpers (post-deploy smoke test, workflow/CodeQL validation).
 - [`scripts/debug/`](debug/) — diagnostics and on-instance operator tools (see below).
 
+### JavaScript modules versus tests
+
+The `.mjs` extension means an ES module, not a test case. The seven modules in
+this directory tree are tools or shared helpers; automated tests live under
+`test_cases/`.
+
+| Module | Role |
+| --- | --- |
+| `check-node-runtime.mjs` | Node version gate used during deployment and automatic updates. |
+| `guardian-local-e2e.mjs` | Local development launcher for Guardian and the OSCAL backend (`npm run dev:guardian-local`). |
+| `local-guardian-oscal-demo.mjs` | Synthetic Guardian HTTP bridge for manual local demos and integration-test support. |
+| `lib/localGuardianEnv.mjs`, `lib/config-secrets-plaintext-check.mjs` | Shared local-development environment and production backup-validation helpers. |
+| `debug/probe-sso-secrets.mjs`, `debug/repair-ec2-config-from-backups.mjs` | SSO diagnostics and break-glass configuration recovery. |
+
 ## Deploy & operations (top-level)
 
 | Script | Purpose |
-|--------|---------|
+| --- | --- |
 | [`deploy-to-ec2.sh`](deploy-to-ec2.sh) | Full deploy to Green/Blue: `--update-s3` publishes the repo (including `config/constants/` and `config/catalogues/`); the deploy then syncs the snapshot, builds/restarts through SSM Run Command, and checks readiness. `--both` is passive-first and wakes a stopped passive ASG. |
 | [`ssh-ec2.sh`](ssh-ec2.sh) | Interactive SSM shell to Green/Blue using current ASG membership. No SSH key or port 22; `list` shows online targets and `green svc` / `blue svc` opens a service-user shell. Not used by automated deployment. |
 | [`ec2_automation.sh`](ec2_automation.sh) | On-instance cron: backup config/users to S3; optional installer sync + build + restart. |
-| [`reactivate-admin.sh`](reactivate-admin.sh) | Reactivate an admin user in `users.json` (repo or `/opt/oscal/data/users.json`). |
 | [`oscal-staggered-ami-refresh.sh`](oscal-staggered-ami-refresh.sh) | Staggered ASG AMI refresh with health gating between roles. |
 | [`check-ami-drift.sh`](check-ami-drift.sh) | Report AMI drift between launch templates and the latest published image. |
 | [`oscal-standby.sh`](oscal-standby.sh) | Toggle standby/traffic mode for an instance. |
@@ -40,9 +53,10 @@ keyless SSM Session Manager for interactive access, not SSH.
 ## Build & release
 
 | Script | Purpose |
-|--------|---------|
+| --- | --- |
 | [`build-and-push-dockerhub.sh`](build-and-push-dockerhub.sh) | Build the image locally and push to Docker Hub (version-tagged, plus `latest`). Requires `docker login`; `DOCKERHUB_USERNAME` defaults to `keekar`. |
 | [`install_from_dockerhub.sh`](install_from_dockerhub.sh) | Pull-based deploy from Docker Hub with backup + auto-rollback (used for standalone/TrueNAS hosts, not the AWS ASG path). |
+| [`truenas_apply_app_env.py`](truenas_apply_app_env.py) | Apply reviewed Generic SSO/Guardian environment and DNS settings to a TrueNAS app; dry-run by default, with a backup before applying. |
 | [`bump_version.sh`](bump_version.sh) | Bump package manifests, lockfile root metadata, README version, and changelog. Set `BUMP_VERSION_SKIP_DEPENDENCY_UPDATES=1 BUMP_VERSION_SKIP_BEST_PRACTICES=1 BUMP_VERSION_SKIP_GIT_OPERATIONS=1` for a metadata-only bump without forced dependency upgrades or a commit. |
 | [`push-and-merge-main.sh`](push-and-merge-main.sh) | Repo git-flow helper for pushing/merging. |
 | [`setup-git-hooks.sh`](setup-git-hooks.sh) | Install the repo's `.githooks`. |
@@ -51,9 +65,8 @@ keyless SSM Session Manager for interactive access, not SSH.
 ## User consolidation
 
 | Script | Purpose |
-|--------|---------|
+| --- | --- |
 | [`consolidate-users.sh`](consolidate-users.sh) | Merge users between Blue and Green with duplicate detection (no overwrites). |
-| [`sync-consolidation-script.sh`](sync-consolidation-script.sh) | Copy `consolidate-users.sh` to Blue/Green script folders so all copies stay in sync. |
 
 See [CONFIG_AND_USER_MIGRATION.md](../docs/CONFIG_AND_USER_MIGRATION.md#user-consolidation).
 
@@ -65,7 +78,9 @@ SSM. Other diagnostics run locally through AWS APIs or use the separate connecti
 helper; check each script's usage before moving it.
 
 | Script | Purpose |
-|--------|---------|
+| --- | --- |
+| [`reactivate-admin.sh`](debug/reactivate-admin.sh) | Recovery: reactivate an admin user in `users.json` (repo or `/opt/oscal/data/users.json`). |
+| [`sync-consolidation-script.sh`](debug/sync-consolidation-script.sh) | Maintenance: copy `consolidate-users.sh` to separate Blue/Green script directories. |
 | `diagnose-splunk-uf-on-ec2.sh` | Diagnose the Splunk Universal Forwarder on EC2. |
 | `probe-sso-secrets.mjs` | Resolve SSO client secrets under the production env (also invoked by the Terraform SSM document). |
 | `alb-target-health.sh` | Print ALB Green/Blue target health via AWS CLI. |
@@ -74,7 +89,7 @@ helper; check each script's usage before moving it.
 | `backup-config-to-s3.sh` | On-instance backup of config/users to S3 (cron companion). |
 | `publish-config-default-to-s3.sh` | Publish the golden config/users snapshot to `s3://<bucket>/config/default/`. |
 | `restore-config-from-s3-default.sh` | Restore `/opt/oscal/data` from the golden snapshot (fast rollback). |
-| `sync-config-from-s3-newest.sh` | Pull the newest shared config from S3 (`config/active|green|blue`). |
+| `sync-config-from-s3-newest.sh` | Pull the newest shared config from S3 (`config/active`, `config/green`, `config/blue`). |
 | `repair-ec2-config-from-backups.mjs` | Break-glass: rebuild `config.json` from local backups and repoint `_sm`. |
 | `update-pass-credential.sh` | Interactive Pass entry management (list/add/delete; credentials read from stdin, never written to disk). |
 
@@ -90,6 +105,7 @@ Run the keyless SSM transport, passive-ASG wake, and maintenance-readiness tests
 
 ```bash
 node --test test_cases/scripts/ssh-ssm-connect.test.mjs
+node --test test_cases/scripts/operator-script-layout.test.mjs
 bash scripts/ci/test-deploy-ssm-transport.sh
 bash scripts/ci/test-deploy-passive-wake.sh
 bash scripts/ci/test-deploy-constants-sync.sh

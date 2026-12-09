@@ -41,7 +41,9 @@ jobs:
 
       - name: Run unit tests
         working-directory: backend
-        run: npm run test:unit
+        run: |
+          node --test ../test_cases/scripts/dependency-security.test.mjs
+          npm run test:unit
 
   catalogue-fetch-release:
     name: OSCAL catalogue fetch (release gate)

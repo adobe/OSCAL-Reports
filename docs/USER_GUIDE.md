@@ -19,7 +19,14 @@
 1. Open your web browser
 2. Navigate to the application URL
 3. Log in with your credentials
-4. Select or load a catalog (NIST 800-53, BSI, etc.)
+4. Choose one of the three scenarios:
+   - **Fresh Deployment for New AMS Platform Implementation**: start a new report and select a catalog.
+   - **Update & Analyse Existing Assessment**: load an existing OSCAL SSP, update its catalog or classification, preserve control data, review new or modified requirements, and export the updated report and change summary.
+   - **Multi-Report Comparison**: compare a baseline with Cloud Service Provider reports.
+
+Hover over a scenario card, or focus its button with the keyboard, to see the
+feature comparison for these three scenarios. Updating an assessment and analysing
+changes share one workflow; there is no separate analysis card.
 
 ### User Roles
 
@@ -38,8 +45,12 @@ In the Guardian assessment workflow, **Load assessment runs** loads up to
 reordering them. Page leftovers are retained, so the boundary does not skip
 runs. Storage order determines which runs belong to each batch.
 
-Platform Admins can open **Platform Settings > Guardian Agent API and Information
-Catalogue Store > Guardian Assessment Fetch** to view current settings and
+Platform Settings opens **SSO Integration** first. Tabs are ordered
+**SSO Integration**, **Slack Notifications**, **AI Integration**, **Database Integration**,
+**Guardian Agent Integration**, then **API Gateway Configuration**.
+
+Platform Admins can open **Platform Settings > Guardian Agent Integration >
+Guardian Assessment Fetch** to view current settings and
 configure the Guardian deployment for their geography.
 
 The form shows each value's current source and provides endpoint/identity fields,
@@ -55,11 +66,24 @@ rejected without changing saved settings. Environment and deployment YAML files
 are not rewritten.
 
 **Use deployment defaults**, then **Save Settings**, removes GUI overrides.
-To turn fetch off regardless of the defaults, uncheck **Enable Guardian
-assessment fetch** and save instead. No passwords or tokens belong in these
+To turn fetch off regardless of the defaults, set the Guardian Assessment Fetch
+toggle to **Disabled** and save instead. Set it to **Enabled** and save to turn
+fetch back on. No passwords or tokens belong in these
 fields. After identity, scope or lifetime changes, sign out and in again.
 See [Guardian configuration](GUARDIAN_ASSESSMENTS.md#configure-from-platform-settings)
 for inheritance, shared Okta identity settings, security restrictions and rollback.
+
+### API Gateway Configuration
+
+AWS and Azure gateway configuration is separate from Guardian assessment fetching.
+Platform Admins configure, enable, test and save gateways under **API Gateway Configuration**.
+Opening that tab refreshes the current browser's gateway configuration from the
+server; saving refreshes it again. **Automated by Tools > Fetch Data** in the standard
+and CCM control editors uses that browser configuration, preferring AWS when both
+gateways are enabled, and retains the last 12 data-history entries.
+
+Gateway settings apply to these control-data requests, not Guardian assessment
+endpoints. Each integration tab saves only its own configuration.
 
 ## Control Management
 

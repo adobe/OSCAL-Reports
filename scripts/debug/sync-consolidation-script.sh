@@ -10,12 +10,12 @@
 #
 # Usage:
 #   From repo root (OSCAL_Reports):
-#     ./scripts/sync-consolidation-script.sh
+#     ./scripts/debug/sync-consolidation-script.sh
 #
 #   With custom paths (e.g. NAS mounted or different server paths):
 #     BLUE_SCRIPTS_DIR=/mnt/pool1/Documents/KACI-Apps/OSCAL-Report-Generator-Blue/scripts \
 #     GREEN_SCRIPTS_DIR=/mnt/pool1/Documents/KACI-Apps/OSCAL-Report-Generator-Green/scripts \
-#     ./scripts/sync-consolidation-script.sh
+#     ./scripts/debug/sync-consolidation-script.sh
 #
 # Environment (optional):
 #   BLUE_SCRIPTS_DIR   Target scripts dir for Blue (default below)
@@ -23,7 +23,7 @@
 
 set -e
 
-REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 SOURCE="$REPO_ROOT/scripts/consolidate-users.sh"
 
 # Default paths (override with env if your Blue/Green are elsewhere)

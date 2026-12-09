@@ -64,12 +64,13 @@ resource "aws_security_group" "alb" {
     }
   }
 
-  # Egress: outbound to internet (PCL restricts ingress 0.0.0.0/0; egress to 0.0.0.0/0 is standard for ALB).
+  # Targets and health checks use only the app port in this VPC. CIDRs avoid an ALB/instance SG cycle.
   egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
+    from_port   = var.oscal_app_port
+    to_port     = var.oscal_app_port
+    protocol    = "tcp"
+    cidr_blocks = [var.vpc_cidr]
+    description = "ALB requests and health checks to OSCAL targets only"
   }
 
   lifecycle {
@@ -88,6 +89,7 @@ resource "aws_security_group" "oscal" {
     to_port         = var.oscal_app_port
     protocol        = "tcp"
     security_groups = [aws_security_group.alb.id]
+    description     = "Application traffic and health checks from the ALB"
   }
 
   # Green ↔ Blue: allow OSCAL instances to reach each other on private IP (app port)
@@ -149,6 +151,7 @@ resource "aws_security_group" "oscal" {
     to_port     = 443
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
+    description = "HTTPS to configured identity, AWS and package endpoints"
   }
 
   # Egress to VPC: app port, HTTP/HTTPS (80, 443) for cross-system talk
@@ -176,6 +179,7 @@ resource "aws_security_group" "oscal" {
     to_port     = 80
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
+    description = "HTTP package repositories for instance updates"
   }
 
   lifecycle {

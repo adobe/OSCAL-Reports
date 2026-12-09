@@ -2,6 +2,8 @@
 # Copyright (c) 2025 Mukesh Kesharwani
 #
 # Licensed under the MIT License. See LICENSE file for details.
+# Concept: Mukesh Kesharwani
+# Contact: mukesh.kesharwani@adobe.com
 
 # Application Load Balancer: Green and Blue target groups (same app port on both instances).
 # Health check: /health/ready on var.oscal_app_port (default 3020) — SPA, config, secrets.
@@ -20,21 +22,23 @@ locals {
   alb_tg_prefix_green = "aogrn-"
   alb_tg_prefix_blue  = "aoblu-"
 
-  alb_active_passive        = var.oscal_traffic_mode == "active_passive"
-  alb_stickiness_duration   = local.alb_active_passive ? 3600 : 86400
-  alb_default_green_weight  = local.alb_active_passive ? (var.oscal_active_role == "green" ? 100 : 0) : 50
-  alb_default_blue_weight   = local.alb_active_passive ? (var.oscal_active_role == "blue" ? 100 : 0) : 50
+  alb_active_passive       = var.oscal_traffic_mode == "active_passive"
+  alb_stickiness_duration  = local.alb_active_passive ? 3600 : 86400
+  alb_default_green_weight = local.alb_active_passive ? (var.oscal_active_role == "green" ? 100 : 0) : 50
+  alb_default_blue_weight  = local.alb_active_passive ? (var.oscal_active_role == "blue" ? 100 : 0) : 50
 }
 
 # AMS PCL: ALB with port exposure must be tagged Adobe:PublicPorts (space-separated ports) and Adobe:PortJustification.
 # If tooling cannot use colon in tag key, use Adobe-PublicPorts or Adobe.PublicPorts.
 resource "aws_lb" "main" {
-  name               = "${var.project_name}-alb"
-  internal           = false
-  load_balancer_type = "application"
-  security_groups    = [aws_security_group.alb.id]
-  subnets            = aws_subnet.public[*].id
-  idle_timeout       = 300
+  name                       = "${var.project_name}-alb"
+  internal                   = false
+  load_balancer_type         = "application"
+  security_groups            = [aws_security_group.alb.id]
+  subnets                    = aws_subnet.public[*].id
+  idle_timeout               = 300
+  drop_invalid_header_fields = true
+  desync_mitigation_mode     = "strictest"
 
   tags = {
     "Adobe:PublicPorts"       = local.alb_use_https ? "80 443" : "80"

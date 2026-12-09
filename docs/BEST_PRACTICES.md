@@ -4349,7 +4349,7 @@ print_info() { echo "${BLUE}ℹ${NC}  $1"; }
 Add color coding to all shell scripts:
 - `setup.sh`
 - `scripts/install_from_dockerhub.sh`
-- `scripts/reactivate-admin.sh`
+- `scripts/debug/reactivate-admin.sh`
 
 **Benefits:**
 - Easier to scan terminal output

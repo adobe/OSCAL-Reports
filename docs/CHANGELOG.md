@@ -2,6 +2,23 @@
 
 # Changelog
 
+## [2.1.6] - 2026-12-09
+
+### Changed
+- Separate Guardian integration settings from AWS/Azure control-data gateways.
+- Combine update and analysis into one assessment scenario, preserving workflow navigation.
+- Persist ControlStack research guidance in workspace Copilot instructions.
+
+### Fixed
+- Preserve buffered and streaming Excel compatibility with the secured dependency tree.
+- Verify installed unzipper containment and ExcelJS ZIP-iteration patches at startup and during Docker builds.
+- Test large-report preservation independently of the size of the selected acceptance report.
+
+## [2.1.5] - 2026-12-09
+
+### Changed
+- Fixed known vulnerabilities.
+
 ## [2.1.4] - 2026-12-08
 
 ### Changed

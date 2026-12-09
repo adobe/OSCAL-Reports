@@ -2,6 +2,8 @@
 # Copyright (c) 2025 Mukesh Kesharwani
 #
 # Licensed under the MIT License. See LICENSE file for details.
+# Concept: Mukesh Kesharwani
+# Contact: mukesh.kesharwani@adobe.com
 
 # Optional Amazon RDS for PostgreSQL — Database Integration (extended_data, adobe_teams).
 # RDS lives in private subnets only (no route to IGW), publicly_accessible = false, private DNS → private IP.
@@ -47,13 +49,9 @@ resource "aws_security_group" "rds" {
     }
   }
 
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-    description = "Allow outbound (RDS maintenance / updates)"
-  }
+  # Security groups are stateful: replies to allowed DB connections need no outbound rule.
+  # Explicit empty list removes the previously managed allow-all rule.
+  egress = []
 
   lifecycle {
     create_before_destroy = true

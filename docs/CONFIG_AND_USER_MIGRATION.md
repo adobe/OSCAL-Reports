@@ -177,7 +177,7 @@ BLUE_PASSWORD='...' GREEN_PASSWORD='...' ./scripts/consolidate-users.sh --auto
 ./scripts/consolidate-users.sh --docker
 ```
 
-**Sync script:** Use `scripts/sync-consolidation-script.sh` to copy `consolidate-users.sh` to Blue/Green script directories if they are separate clones.
+**Sync script:** Use `scripts/debug/sync-consolidation-script.sh` to copy `consolidate-users.sh` to Blue/Green script directories if they are separate clones.
 
 ### Verification
 

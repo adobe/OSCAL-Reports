@@ -1,6 +1,8 @@
 /**
  * Copyright 2025 Adobe. All rights reserved.
  * Copyright (c) 2025 Mukesh Kesharwani
+ * Concept: Mukesh Kesharwani
+ * Contact: mukesh.kesharwani@adobe.com
  *
  * Licensed under the MIT License. See LICENSE file for details.
  */
@@ -10,7 +12,6 @@ import SSOIntegration from './SSOIntegration';
 import MessagingConfiguration from './MessagingConfiguration';
 import AIIntegration from './AIIntegration';
 import DatabaseIntegration from './DatabaseIntegration';
-import { useAuth } from '../contexts/AuthContext';
 import './SettingsWithTabs.css';
 
 /** Error boundary so a tab (e.g. SSO) does not leave a blank screen on render error */
@@ -48,8 +49,7 @@ class TabErrorBoundary extends React.Component {
 }
 
 function SettingsWithTabs({ onClose }) {
-  const { canManageUsers } = useAuth();
-  const [activeTab, setActiveTab] = useState('api-gateway');
+  const [activeTab, setActiveTab] = useState('sso');
 
   return (
     <div className="settings-tabs-container">
@@ -61,12 +61,6 @@ function SettingsWithTabs({ onClose }) {
       </div>
 
       <div className="settings-tabs-nav">
-        <button
-          className={`settings-tab-btn ${activeTab === 'api-gateway' ? 'active' : ''}`}
-          onClick={() => setActiveTab('api-gateway')}
-        >
-          🌐 Guardian Agent API and Information Catalogue Store
-        </button>
         <button
           className={`settings-tab-btn ${activeTab === 'sso' ? 'active' : ''}`}
           onClick={() => setActiveTab('sso')}
@@ -89,12 +83,25 @@ function SettingsWithTabs({ onClose }) {
           className={`settings-tab-btn ${activeTab === 'database' ? 'active' : ''}`}
           onClick={() => setActiveTab('database')}
         >
-          🗄️ Database
+          🗄️ Database Integration
+        </button>
+        <button
+          className={`settings-tab-btn ${activeTab === 'guardian' ? 'active' : ''}`}
+          onClick={() => setActiveTab('guardian')}
+        >
+          🌐 Guardian Agent Integration
+        </button>
+        <button
+          className={`settings-tab-btn ${activeTab === 'api-gateway' ? 'active' : ''}`}
+          onClick={() => setActiveTab('api-gateway')}
+        >
+          ☁️ API Gateway Configuration
         </button>
       </div>
 
       <div className="settings-tabs-content" style={{ minHeight: '500px', position: 'relative', background: 'white' }}>
-        {activeTab === 'api-gateway' && <Settings />}
+        {activeTab === 'guardian' && <Settings key="guardian" integration="guardian" />}
+        {activeTab === 'api-gateway' && <Settings key="api-gateway" integration="gateway" />}
         {activeTab === 'sso' && (
           <TabErrorBoundary>
             <div style={{ width: '100%', minHeight: '450px', flex: 1, display: 'flex', flexDirection: 'column', position: 'relative', zIndex: 1, background: 'white' }}>

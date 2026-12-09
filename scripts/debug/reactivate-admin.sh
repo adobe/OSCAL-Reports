@@ -5,11 +5,11 @@
 # Licensed under the MIT License. See LICENSE file for details.
 
 # Reactivate the admin user in production.
-# Usage: ./scripts/reactivate-admin.sh [path-to-users.json]
+# Usage: ./scripts/debug/reactivate-admin.sh [path-to-users.json]
 #   Run from repo root, or pass an absolute path to users.json.
 # Checks: CONFIG_PATH/USERS_PATH env, /opt/oscal/data (EC2), /data (Docker), config/app (repo).
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 # If path provided as argument, use it
 if [ -n "$1" ]; then

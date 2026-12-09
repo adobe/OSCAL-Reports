@@ -115,4 +115,4 @@ MIT. See [LICENSE](LICENSE).
 
 ---
 
-**Version:** 2.1.4 (see root `package.json`) · **Last updated:** November 2026
+**Version:** 2.1.6 (see root `package.json`) · **Last updated:** December 2026

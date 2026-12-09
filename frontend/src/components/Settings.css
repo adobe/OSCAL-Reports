@@ -1,6 +1,8 @@
 /**
  * Copyright 2025 Adobe. All rights reserved.
  * Copyright (c) 2025 Mukesh Kesharwani
+ * Concept: Mukesh Kesharwani
+ * Contact: mukesh.kesharwani@adobe.com
  *
  * Licensed under the MIT License. See LICENSE file for details.
  */
@@ -59,6 +61,30 @@
 .section-actions {
   display: flex;
   gap: 8px;
+}
+
+.guardian-settings .guardian-section-heading {
+  font-size: 20px;
+  font-weight: 600;
+  color: #1e293b;
+  width: 100%;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.guardian-settings fieldset {
+  min-width: 0;
+}
+
+.guardian-settings fieldset fieldset {
+  border: none;
+  padding: 0;
+  margin: 24px 0;
+}
+
+.settings-container .toggle-switch input:focus-visible + .toggle-slider {
+  outline: 2px solid #1e293b;
+  outline-offset: 3px;
 }
 
 .credentials-list {
@@ -382,7 +408,7 @@ textarea.form-control {
   width: 100%;
 }
 
-.toggle-switch {
+.settings-container .toggle-switch {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -391,11 +417,18 @@ textarea.form-control {
   user-select: none;
 }
 
-.toggle-switch input[type="checkbox"] {
-  display: none;
+.settings-container .toggle-switch input[type="checkbox"] {
+  display: block;
+  position: absolute;
+  width: 50px;
+  height: 26px;
+  margin: 0;
+  opacity: 0;
+  z-index: 1;
+  cursor: pointer;
 }
 
-.toggle-slider {
+.settings-container .toggle-slider {
   position: relative;
   width: 50px;
   height: 26px;
@@ -404,11 +437,15 @@ textarea.form-control {
   transition: background 0.3s ease;
 }
 
-.toggle-switch input[type="checkbox"]:checked + .toggle-slider {
+.settings-container .toggle-switch input[type="checkbox"]:checked + .toggle-slider {
   background: #10b981;
 }
 
-.toggle-slider::before {
+.settings-container .toggle-slider::after {
+  content: none;
+}
+
+.settings-container .toggle-slider::before {
   content: '';
   position: absolute;
   top: 3px;
@@ -420,17 +457,17 @@ textarea.form-control {
   transition: transform 0.3s ease;
 }
 
-.toggle-switch input[type="checkbox"]:checked + .toggle-slider::before {
+.settings-container .toggle-switch input[type="checkbox"]:checked + .toggle-slider::before {
   transform: translateX(24px);
 }
 
-.toggle-label {
+.settings-container .toggle-label {
   font-size: 14px;
   font-weight: 600;
   color: #475569;
 }
 
-.toggle-switch input[type="checkbox"]:checked ~ .toggle-label {
+.settings-container .toggle-switch input[type="checkbox"]:checked ~ .toggle-label {
   color: #10b981;
 }
 
@@ -753,4 +790,3 @@ textarea.form-control {
     font-size: 13px;
   }
 }
-
