@@ -58,7 +58,6 @@ this directory tree are tools or shared helpers; automated tests live under
 | [`install_from_dockerhub.sh`](install_from_dockerhub.sh) | Pull-based deploy from Docker Hub with backup + auto-rollback (used for standalone/TrueNAS hosts, not the AWS ASG path). |
 | [`truenas_apply_app_env.py`](truenas_apply_app_env.py) | Apply reviewed Generic SSO/Guardian environment and DNS settings to a TrueNAS app; dry-run by default, with a backup before applying. |
 | [`bump_version.sh`](bump_version.sh) | Bump package manifests, lockfile root metadata, README version, and changelog. Set `BUMP_VERSION_SKIP_DEPENDENCY_UPDATES=1 BUMP_VERSION_SKIP_BEST_PRACTICES=1 BUMP_VERSION_SKIP_GIT_OPERATIONS=1` for a metadata-only bump without forced dependency upgrades or a commit. |
-| [`push-and-merge-main.sh`](push-and-merge-main.sh) | Repo git-flow helper for pushing/merging. |
 | [`setup-git-hooks.sh`](setup-git-hooks.sh) | Install the repo's `.githooks`. |
 | [`switch-github-account.sh`](switch-github-account.sh) | Switch the active GitHub account for pushes. |
 
