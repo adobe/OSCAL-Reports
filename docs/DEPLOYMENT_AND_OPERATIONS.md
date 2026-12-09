@@ -42,6 +42,78 @@ Image Factory AMIs, Bedrock IAM/setup, EC2 Blue/Green hosting practices, and cos
 12. [Amazon Bedrock Integration – Step-by-Step AWS Setup](#amazon-bedrock-integration-step-by-step-aws-setup)
 13. [EC2 Web Hosting Best Practices](#ec2-web-hosting-best-practices)
 14. [💰 AWS EC2 Cost Estimate for OSCAL Report Generator + Ollama](#aws-ec2-cost-estimate-for-oscal-report-generator-ollama)
+15. [ALB HSTS rollout](#alb-hsts-rollout)
+
+---
+
+## ALB HSTS rollout
+
+The HTTPS listener in `terraform/alb.tf` inserts
+`Strict-Transport-Security: max-age=3600`. This is a staged, one-hour,
+host-only policy: neither `includeSubDomains` nor `preload` is enabled.
+The listener policy applies to every hostname served through that listener,
+including Green/Blue routing, without changing application responses or local HTTP development.
+It does not encrypt the separate ALB-to-EC2 HTTP hop.
+
+Normal `scripts/deploy-to-ec2.sh` runs also enforce this exact listener attribute
+before deploying instances, then verify the public HTTPS response after deployment
+and any optional Terraform apply. This closes the gap caused by
+`DEPLOY_TERRAFORM_APPLY=0`, which remains the default to avoid unrelated
+infrastructure changes. `--update-s3` remains upload-only and does not change the ALB.
+
+Before the next deployment:
+
+1. Refresh the approved Pass AWS credentials if STS reports an expired token.
+2. Ensure Terraform outputs `alb_arn`, `aws_region` and `alb_use_https=true`
+   identify the intended HTTPS ALB. The helper uses `alb_domain_url` when present.
+   For older saved states without that output, it discovers the default listener's
+   ACM certificate domain without an apply. Wildcard certificates cannot supply
+   a concrete hostname: configure `alb_domain_name` and refresh the domain output
+   through a separately reviewed Terraform apply in that case.
+   The ALB's generated DNS name is not a substitute for a certificate-covered hostname.
+3. Give the deployment operator `elasticloadbalancing:DescribeListeners`,
+   `elasticloadbalancing:DescribeListenerAttributes` and
+   `elasticloadbalancing:ModifyListenerAttributes` access scoped to the intended
+   resources where supported. Certificate-domain discovery also needs
+   `acm:DescribeCertificate`. The EC2 instance role needs no additional permissions.
+4. Ensure the deployment machine can reach the custom HTTPS domain through the
+   existing ALB ingress allow list. Certificate validation is mandatory; the new
+   check does not use `curl -k`.
+5. Run the normal deployment. No Terraform apply is required just to reconcile
+   HSTS on the existing listener. Fresh provisioning and later Terraform applies
+   declare the same policy. The script exits nonzero on discovery, permission,
+   read-back, TLS or public-header failures instead of reporting deployment success.
+   HTTP-only stacks must first provision HTTPS and a valid custom domain.
+
+Verify independently:
+
+```bash
+curl --silent --show-error --fail --dump-header - --output /dev/null \
+  https://oscal.amsgovcloud.com.au/
+```
+
+Expect exactly `Strict-Transport-Security: max-age=3600` (header names are
+case-insensitive). HSTS does not require opening port 80; the existing
+443-only ingress restrictions remain unchanged. Without preloading, a browser's
+first visit over HTTP is not protected by a policy it has not received yet.
+
+After confirming certificate renewal, supported clients and HTTPS availability,
+promote the policy in **both** `terraform/alb.tf` and `scripts/lib/alb-hsts.sh`,
+and update `test_cases/scripts/alb-hsts.test.mjs`. A typical progression is one
+day, one week, then one year. Longer lifetimes make HTTPS outages harder to
+recover from. Only add `includeSubDomains` after auditing descendants of each
+served hostname; it does not mean sibling hosts under the parent domain.
+Preload enrollment is a separate, explicitly approved commitment.
+
+**Rollback:** serve `max-age=0` over working HTTPS, updating Terraform and
+deployment enforcement together before the next deployment. Merely removing the
+header does not clear policies already cached by browsers. Clients must reconnect
+successfully over HTTPS to receive the reset; otherwise the last cached policy
+remains until it expires. HSTS makes certificate errors non-bypassable and rules
+out emergency HTTP fallback for clients with a cached policy.
+
+References: [AWS ALB header modification](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/enable-header-modification.html)
+and [MDN HSTS behavior](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security).
 
 ---
 

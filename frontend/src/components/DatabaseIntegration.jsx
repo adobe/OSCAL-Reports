@@ -7,7 +7,8 @@
 import React, { useState, useEffect } from 'react';
 import axios from '../utils/safeAxios.js';
 import { useAuth } from '../contexts/AuthContext';
-import './DatabaseIntegration.css';
+import { SettingsCard, SettingsIntro, SettingsMessage, SettingsNotice, SettingsToggle } from './settings/SettingsLayout.jsx';
+import '../styles/platform-settings.css';
 
 const MASK = '********';
 
@@ -152,33 +153,31 @@ function DatabaseIntegration({ embedded = false }) {
   };
 
   if (loading) {
-    return <div className="database-integration-loading">Loading database configuration...</div>;
+    return (
+      <div className="settings-view">
+        <div className="settings-loading" role="status">Loading database configuration...</div>
+      </div>
+    );
   }
 
   const canEdit = canManageUsers();
 
   return (
-    <div className={`database-integration-container ${embedded ? 'embedded' : ''}`}>
-      {embedded && (
-        <div className="database-integration-header">
-          <h3>Database Integration</h3>
-          <p className="section-description">
-            Configure PostgreSQL or AWS RDS for storing custom and organisational context fields. Use <strong>Test connection</strong> with the values in this form (no save required). Save only when you want to persist settings on the server.
-          </p>
-        </div>
-      )}
+    <div className="settings-view database-integration-container">
+      <SettingsIntro title="Database Integration">
+        <p>
+          Configure PostgreSQL or AWS RDS for storing custom and organisational context fields. Use <strong>Test connection</strong> with the values in this form (no save required). Save only when you want to persist settings on the server.
+        </p>
+        {!canEdit && (
+          <SettingsNotice variant="warning">
+            Read-only: You do not have permission to edit database configuration.
+          </SettingsNotice>
+        )}
+      </SettingsIntro>
 
-      {!canEdit && (
-        <div className="read-only-banner">
-          Read-only: You do not have permission to edit database configuration.
-        </div>
-      )}
-
-      {message && (
-        <div className={`message ${message.includes('connection test successful') || message.startsWith('Configuration saved') || (message.includes('saved successfully') && !message.includes('Failed')) ? 'success' : message.includes('Read-only') ? 'warning' : 'error'}`}>
-          {message}
-        </div>
-      )}
+      <SettingsMessage variant={message.includes('connection test successful') || message.startsWith('Configuration saved') || (message.includes('saved successfully') && !message.includes('Failed')) ? 'success' : message.includes('Read-only') ? 'warning' : 'error'}>
+        {message}
+      </SettingsMessage>
 
       {verificationStatus && (
         <div className={`verification-status ${verificationStatus.verified ? 'verified' : 'warning'}`}>
@@ -195,19 +194,18 @@ function DatabaseIntegration({ embedded = false }) {
         </div>
       )}
 
-      <div className="config-group">
-        <div className="form-group">
-          <label>
-            <input
-              type="checkbox"
-              checked={databaseConfig.enabled}
-              onChange={(e) => setDatabaseConfig({ ...databaseConfig, enabled: e.target.checked })}
-              disabled={!canEdit}
-            />
-            Enable Database Integration
-          </label>
-          <small>When enabled, custom fields and organisational context can be stored in the configured database (PostgreSQL or AWS RDS).</small>
-        </div>
+      <SettingsCard
+        icon="🗄️"
+        title="PostgreSQL / AWS RDS connection"
+        actions={<SettingsToggle
+          id="database-enabled"
+          ariaLabel="Enable Database Integration"
+          checked={!!databaseConfig.enabled}
+          onChange={(e) => setDatabaseConfig({ ...databaseConfig, enabled: e.target.checked })}
+          disabled={!canEdit}
+        />}
+      >
+        <p>When enabled, custom fields and organisational context can be stored in the configured database (PostgreSQL or AWS RDS).</p>
 
         {(databaseConfig.enabled || canEdit) && (
           <>
@@ -282,9 +280,9 @@ function DatabaseIntegration({ embedded = false }) {
                 />
                 {(databaseConfig.user || '').toLowerCase().trim() === 'oscal_app' &&
                   databaseConfig.authMode !== 'iam' && (
-                    <span className="auth-user-iam-hint">
+                    <small className="settings-field-warning">
                       User <code>oscal_app</code> from Terraform/RDS is IAM-only—switch Authentication to AWS RDS IAM.
-                    </span>
+                    </small>
                   )}
               </div>
               {databaseConfig.authMode !== 'iam' && (
@@ -330,7 +328,7 @@ function DatabaseIntegration({ embedded = false }) {
             </div>
 
             {(databaseConfig.host || '').trim() && (databaseConfig.database || '').trim() && (
-              <div className="config-actions">
+              <div className="form-actions">
                 <button type="button" className="btn-test" onClick={handleTestConnection} disabled={!canEdit || saving || testing}>
                   {testing ? 'Testing…' : 'Test connection'}
                 </button>
@@ -339,11 +337,12 @@ function DatabaseIntegration({ embedded = false }) {
           </>
         )}
 
-        <div className="config-actions" style={{ marginTop: '1rem' }}>
-          <button type="button" className="btn-primary" onClick={handleSave} disabled={!canEdit || saving || testing}>
-            {saving ? 'Saving...' : 'Save configuration'}
-          </button>
-        </div>
+      </SettingsCard>
+
+      <div className="settings-actions">
+        <button type="button" className="btn-primary btn-large" onClick={handleSave} disabled={!canEdit || saving || testing}>
+          {saving ? 'Saving...' : 'Save configuration'}
+        </button>
       </div>
     </div>
   );

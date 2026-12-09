@@ -78,7 +78,7 @@ for (const width of [1440, 390]) {
 }
 
 for (const scenario of [
-  { title: 'Fresh Deployment for New AMS Platform Implementation', target: 'Start New Report' },
+  { title: "Fresh Deployment for New Adobe's Solution Platform Implementation", target: 'Start New Report' },
   { title: 'Update & Analyse Existing Assessment', target: 'Load Existing Report' },
   { title: 'Multi-Report Comparison', target: /Multi-Report Comparison/ },
 ]) {

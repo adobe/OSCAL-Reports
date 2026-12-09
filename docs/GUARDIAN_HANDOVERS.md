@@ -16,6 +16,403 @@ Related: [GUARDIAN_ASSESSMENTS.md](GUARDIAN_ASSESSMENTS.md) (consumer guide), [G
 
 <!-- Add new entries directly below this line, above older ones. -->
 
+## 2026-12-09: Slack and Database enable switches use the shared toggle
+
+**Classification (VERIFIED):** none. From OSCAL Reports assistant, state
+`uncommitted`, to the Guardian coding assistant.
+
+VERIFIED: The Slack messaging, Slack notifications and Database enable
+checkboxes are now the shared Platform Settings header toggle. The same state
+fields and save handlers are used; Guardian settings, authentication, tokens,
+claims and API payloads are unchanged. Guardian action requested: none.
+
+VERIFIED: Isolated
+`GUARDIAN_ACCEPTANCE_REPORT=<previously approved local SSP> bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh`
+returned PASS at 08:21Z: Guardian/auth 121 passed; mocked Okta/Authentik 42
+passed, one skipped; real cached provider code passed with both test-only
+identity shapes; mocked Guardian browser 23 passed; build, whitespace and login
+smoke passed; acceptance report checksum unchanged. 63 focused Chrome tests
+passed. Not verified: real Okta/Authentik sign-in (not done), live saves.
+
+## 2026-12-09: Shared Platform Settings layout for all tabs
+
+**Classification (VERIFIED):** none. From OSCAL Reports assistant, state
+`uncommitted`, to the Guardian coding assistant.
+
+VERIFIED: Presentation-only refactor. All six Platform Settings tabs,
+including Guardian Agent Integration, now use shared layout components
+(`frontend/src/components/settings/SettingsLayout.jsx`) and one scoped
+stylesheet; five per-tab stylesheets were deleted. Guardian field names,
+handlers, save/reset calls, API payloads, authentication, claims, groups,
+tokens and `OSCAL_GUARDIAN_*` settings are unchanged. Guardian action
+requested: none.
+
+VERIFIED: Isolated
+`GUARDIAN_ACCEPTANCE_REPORT=<previously approved local SSP> bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh`
+returned PASS at 08:14Z: Guardian/auth 121 passed; mocked Okta/Authentik 42
+passed, one skipped; real cached provider code passed with both test-only
+identity shapes; mocked Guardian browser 23 passed; production build,
+whitespace and isolated login smoke passed. The acceptance report checksum was
+unchanged. 62 focused Chrome tests passed.
+
+Not verified: real sign-in not repeated (Okta: not done; Authentik: not done);
+live Guardian authentication and live saves. No deployment or AWS changes.
+
+## 2026-12-09: Align OAuth, SAML and AI settings content
+
+**Classification (VERIFIED):** none. From OSCAL Reports assistant, state
+`uncommitted`, to the Guardian coding assistant.
+
+VERIFIED: Shared Platform Settings CSS now covers OAuth/OIDC and SAML headings,
+SAML group cards/dividers, semantic SSO subtab selection and banners, and
+full-width embedded SSO/AI content. Removed fixed inline OAuth helper colours
+that failed dark-theme contrast. Also updated the fresh deployment chooser title
+to "Fresh Deployment for New Adobe's Solution Platform Implementation".
+Authentication, claims, groups, tokens, API
+payloads, permissions, field handlers and Guardian configuration are unchanged.
+Guardian action requested: none. Rollback: revert only this presentation
+follow-up, retaining earlier shared-settings work.
+
+VERIFIED: 29 focused Chrome tests passed, including rendered light/dark
+contrast and card alignment. Isolated
+`GUARDIAN_ACCEPTANCE_REPORT=<previously approved local SSP> bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh`
+returned PASS at 04:27Z: Guardian/auth 121 passed; mocked Okta/Authentik 42 passed,
+one skipped; real cached provider code passed with both test-only identity
+shapes and required 401/403 denials; mocked Guardian browser 23 passed;
+production build, whitespace and isolated login smoke passed. The acceptance
+report checksum was unchanged. No dependencies or backend logic changed.
+VERIFIED: Scoped Hallmark stylesheet check: zero FAIL, two WARN (matching card
+recipes and utility heading wrapping are intentional); its render tier was
+not run. Focused lint retains the pre-existing SSO `requestAnimationFrame`
+`no-undef` error; no clean-lint claim.
+
+Not verified: real sign-in not repeated (Okta: not done; Authentik: not done),
+live Guardian authentication, live configuration saves, native autofill or
+non-Chrome browsers. No deployment or AWS changes performed by this follow-up.
+
+## 2026-12-09: One-hour HSTS promotion without deployment
+
+**Classification (VERIFIED):** informational. From OSCAL Reports assistant,
+repository state `uncommitted`, to the Guardian coding assistant.
+
+### What changed
+
+VERIFIED: At the owner's request, promoted the OSCAL HTTPS listener from
+`max-age=300` to `max-age=3600`, still host-only, without `includeSubDomains`
+or `preload`. Updated `scripts/lib/alb-hsts.sh`, `terraform/alb.tf`, the deployment
+script's policy comment, focused tests and current operations guidance so future
+deployments retain the one-hour policy. Historical five-minute receipts remain intact.
+
+VERIFIED: Only the HSTS listener attribute was modified by this operation. No
+application restart, deployment, listener replacement or Terraform apply was run.
+At 03:56Z, six certificate-validated public probes across the homepage,
+readiness and login-provider endpoints returned HTTP 200 and exactly
+`Strict-Transport-Security: max-age=3600`. Listener configuration, other listener
+attributes and all preexisting routing rules were unchanged.
+
+### Effect on the Guardian contract
+
+VERIFIED: No endpoint, payload, delegated-token, claim, group, environment-variable
+or Guardian host-rule change. This promotes only the OSCAL browser HSTS lifetime;
+Guardian's own ingress and deployment are untouched.
+
+### Action requested from Guardian
+
+VERIFIED: None. Informational only; no action, deployment or reply requested.
+
+### Test receipt
+
+| Check | Result | Evidence type |
+| --- | --- | --- |
+| HSTS and operator-layout regressions | VERIFIED: 23 passed; new five-minute-to-one-hour regression failed before implementation, then passed | real helper, mocked AWS/curl |
+| Shell syntax, ShellCheck, changed-test ESLint | VERIFIED: passed; existing ESLint package-type warning remains | local static checks |
+| Changed Terraform formatting and initialized validation | VERIFIED: passed | local Terraform checks; no plan/apply |
+| Backend Guardian and auth | VERIFIED: 3 suites, 121 passed | real code, mocked upstream |
+| IdP flows: Okta and Authentik | VERIFIED: 5 suites, 42 passed, 1 skipped | mocked IdPs |
+| Guardian with both token shapes | VERIFIED: passed, including Authentik 401 missing-scope and 403 non-member denials | real cached assessments, test-only authentication |
+| Browser workflow | VERIFIED: 23 passed | mocked Guardian responses |
+| Frontend build, whitespace and isolated login smoke | VERIFIED: passed | local build and real isolated backend |
+| Terraform audit | VERIFIED: 24 Checkov and 17 Trivy findings, unchanged by ID/file/resource; 0 supported-lockfile CVEs, no execution errors | network-isolated static scan |
+| CIS AWS Foundations v5.0.0 Level 1 | VERIFIED: 1 FAIL_EVIDENCE, 40 NOT_ASSESSED; not compliance | partial static mappings |
+| Manual real sign-in | VERIFIED: Okta not done; Authentik not done | no authentication-path change |
+| Dependency scan | VERIFIED: no dependency changes; separate npm audit not rerun | not applicable to duration promotion |
+
+VERIFIED command: `.github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh`
+with the approved real report supplied through `GUARDIAN_ACCEPTANCE_REPORT`.
+Overall result: **PASS**, 03:54Z. Existing browser artifacts were preserved and restored.
+
+### Not verified
+
+VERIFIED: Automated IdP and browser checks do not prove real authentication.
+Whole-directory Terraform formatting still has existing failures; the changed
+Terraform file passes. The scan does not assess live-account CIS compliance.
+
+### Rollback
+
+PROPOSED, only with owner approval: restore `max-age=300` in the helper and
+Terraform and change only the live HSTS attribute back. Browsers can retain the
+one-hour policy until it expires or a subsequent valid HTTPS response replaces it.
+Keep HTTPS working throughout; no rollback was performed.
+
+### Open items and blockers
+
+VERIFIED: A separate priority-10 HTTP-header forward rule appeared during the
+before/after observation. This operation issued no rule-create, rule-modify or
+rule-delete call and left that additional rule untouched. UNKNOWN - owner must
+supply: its origin and intended purpose; routing-set equality is not claimed.
+
+VERIFIED earlier in this session: the deployed certificate expires on
+2027-01-21 and ACM reported renewal eligibility `INELIGIBLE`. UNKNOWN - owner must
+supply: certificate renewal/replacement arrangements. This remains an owner item,
+not resolved by increasing HSTS.
+
+## 2026-12-09: Live five-minute HSTS activation without deployment
+
+**Classification (VERIFIED):** informational. From OSCAL Reports assistant,
+repository state `uncommitted`, to the Guardian coding assistant.
+
+### What changed
+
+**VERIFIED:** After explicit owner approval, updated only the OSCAL ALB HTTPS:443
+listener attribute `routing.http.response.strict_transport_security.header_value`
+from empty to `max-age=300` in `us-east-1`. The custom domain resolved to the
+Terraform-managed ALB, and the refreshed approved credentials matched its account.
+Live verification completed at 03:41Z. No application deployment, EC2 restart,
+traffic cutover, listener replacement or Terraform apply ran.
+
+**VERIFIED:** The existing saved state has no `alb_domain_url`, and the configured
+`alb_domain_name` is null. The deployment helper now explicitly discovers the
+deployed default ACM certificate's concrete domain when the output is unavailable,
+without requiring an apply. Wildcard or missing certificate domains fail closed.
+Operators need `acm:DescribeCertificate` for that discovery. Terraform continues
+to declare the same staged policy for future applies.
+
+### Effect on the Guardian contract
+
+**VERIFIED:** No Guardian endpoint, payload, delegated token, scope, group, host
+rule or provider configuration changed. OSCAL browsers now receive a five-minute
+HTTPS-only policy. No `includeSubDomains` or `preload` was enabled.
+
+### Action requested from Guardian
+
+**VERIFIED:** None. No execution, deployment or reply requested.
+
+### Test receipt
+
+| Check | Result | Evidence type |
+| --- | --- | --- |
+| Live ALB HSTS attribute read-back | `max-age=300` | real AWS, owner-approved attribute-only update |
+| Unrelated listener attributes, certificate configuration and routing rules | unchanged before/after | real AWS reads |
+| Homepage, readiness and login-provider endpoint | 3 baseline HTTP 200 responses; 14 post-change HTTP 200 responses; HSTS observed after propagation | real certificate-validated HTTPS, unauthenticated probes |
+| Actual deployment helper | PASS using the existing state and deployed certificate; AWS writes blocked during verification; no update needed | real read-only AWS and HTTPS |
+| HSTS/operator-layout regressions | 22 passed, including missing-output/certificate-domain cases | mocked AWS/curl; real helper execution |
+| Shell syntax, ShellCheck and changed-test ESLint | PASS; existing ESLint package-type warning remains | local tools |
+| Backend Guardian/auth suites | 3 suites, 121 passed | real code, mocked upstream |
+| Okta + Authentik flows/configuration | 5 suites, 42 passed, 1 skipped | mocked IdPs |
+| Both Guardian token shapes | PASS, including mandatory Authentik 401/403 denials | real cached assessments, test-only auth |
+| Guardian browser workflow | 23 passed | mocked Guardian responses |
+| Frontend build, whitespace, isolated login smoke | PASS | local runtime |
+| Manual real sign-in | Okta not done; Authentik not done for this change | not exercised |
+| Dependency/IaC scan | No manifests or Terraform changes since the preceding staged-policy receipt | preceding scan limitations remain |
+
+**VERIFIED:** The unchanged integration script ran without `--full` at 03:45Z:
+`GUARDIAN_ACCEPTANCE_REPORT=<owner-approved-local-SSP> .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh`.
+Overall **PASS**; acceptance output unset; existing browser artifacts preserved
+and restored. The previous full-backend receipt remains in the staged-policy entry.
+
+### Not verified
+
+**VERIFIED:** No real IdP authentication or authenticated production workflow
+was exercised. Successful probes demonstrate no observed interruption during
+the observation window, not a guarantee of zero disruption.
+ALB-to-EC2 encryption is unchanged. Guardian's checkout and AWS resources were
+not modified.
+
+### Rollback
+
+**PROPOSED:** Serve `max-age=0` over valid HTTPS after separate owner approval,
+and keep Terraform and deployment enforcement synchronized. Merely deleting
+the header does not clear clients' cached policies.
+
+### Open items and blockers
+
+**VERIFIED:** The default certificate is ISSUED and expires on 21 January 2027;
+ACM reports `RenewalEligibility=INELIGIBLE`. The owner must arrange or verify
+certificate renewal before expiry, especially before lengthening the HSTS policy.
+The source changes remain uncommitted; live HSTS is already enabled.
+
+**Coordination (VERIFIED):** Notification sent to the Guardian session verified
+against its checkout. No execution or reply requested.
+
+## 2026-12-09: Point the footer bug-report link to GitHub Issues
+
+**Classification (VERIFIED):** none. The shared footer now links to the
+repository's Issues page instead of email. No Guardian contract, configuration,
+or authentication behavior changed. No Guardian action required.
+
+**Verification (VERIFIED):** 11 focused Chrome tests passed, including the
+exact Issues URL. Isolated wrapper PASS at 03:27Z: 121 Guardian/auth passed,
+42 mocked Okta/Authentik passed (1 skipped), and 23 mocked Guardian browser
+tests passed. Both test-only cached identity checks and the expected 401/403
+denials passed with the source report unchanged. Production build, whitespace,
+and login smoke passed. Live IdP sign-ins were not repeated.
+
+## 2026-12-09: Staged ALB HSTS enforcement
+
+**Classification (VERIFIED):** informational. From OSCAL Reports assistant,
+repository state `uncommitted`, to the Guardian coding assistant.
+
+### What changed
+
+**VERIFIED:** The Terraform HTTPS listener and normal EC2 deployment now enforce
+`Strict-Transport-Security: max-age=300`, as approved by the owner. This is a
+five-minute host-only rollout without `includeSubDomains` or `preload`.
+The deployment helper changes only the listener HSTS attribute, verifies its
+read-back and checks the public custom-domain response with TLS certificate
+validation. Failures exit nonzero. S3-only uploads and the default
+`DEPLOY_TERRAFORM_APPLY=0` behavior are preserved. CI runs the new regressions.
+
+### Effect on the Guardian contract
+
+**VERIFIED:** No endpoint, payload, token, scope, group, environment variable or
+Guardian provider configuration changed. Browser clients receive an HTTPS-only
+policy from the OSCAL ALB after deployment; the Guardian API is not modified.
+
+### Action requested from Guardian
+
+**VERIFIED:** None. No deployment, AWS execution or reply requested.
+
+### Test receipt
+
+**VERIFIED:** The unchanged integration script ran with `--full` and
+`GUARDIAN_ACCEPTANCE_REPORT=<owner-approved-local-SSP>`; acceptance output was
+unset. Overall **PASS**, 2026-12-09T03:21Z. Existing browser artifacts were
+preserved and restored.
+
+| Check | Result | Evidence type |
+| --- | --- | --- |
+| Full backend suite | 71 suites passed; 689 passed, 1 skipped | real code, mocked upstream |
+| Okta + Authentik flows/configuration | 5 suites passed; 42 passed, 1 skipped | mocked IdPs |
+| Guardian with Okta-shaped token | PASS | real cached assessments, test-only auth |
+| Guardian with Authentik-shaped token | PASS, including mandatory 401/403 denials | real cached assessments, test-only auth |
+| Guardian browser workflow | 23 passed | mocked Guardian responses |
+| Frontend build, whitespace, isolated login smoke | PASS | local runtime |
+| HSTS and operator-layout regressions | 19 passed, including 17 new HSTS cases | mocked AWS/curl; real helper execution |
+| Passive-wake, SSM transport, constants-sync, maintenance-readiness regressions | PASS | local deployment harnesses |
+| Shell syntax, ShellCheck, changed-test ESLint, changed Terraform formatting | PASS | local checks; ESLint retains its existing package-type warning |
+| `terraform -chdir=terraform/envs/aws4403 validate -no-color` | PASS | initialized local provider schema; no apply |
+| Isolated Terraform security scan | 24 Checkov / 17 Trivy IaC findings; 0 supported-lockfile CVEs; no execution errors | static source, not live AWS |
+| Manual real sign-in | Okta not done; Authentik not done for this change | not exercised |
+| Dependency scan | No manifests changed; existing supported-lockfile scan reports 0 CVEs | not an image/provider scan |
+
+### Not verified
+
+**VERIFIED:** Public HTTPS returned 200 without HSTS during investigation.
+Both default and approved Pass AWS credentials were expired, preventing live
+listener attribute inspection. No live listener changes, deployment, Terraform
+plan/apply, real IdP login or Guardian checkout modification occurred.
+ALB-to-EC2 traffic is unchanged; HSTS is browser policy, not backend-hop encryption.
+
+**VERIFIED:** Existing whole-directory Terraform formatting findings remain.
+The isolated scan excludes environment symlinks while scanning canonical sources;
+CIS AWS Foundations v5.0.0 Level 1 remains partial static evidence:
+1 FAIL_EVIDENCE / 40 NOT_ASSESSED, not a compliance determination.
+
+### Rollback
+
+**PROPOSED:** To clear a deployed policy, update both Terraform and deployment
+enforcement to serve `max-age=0` over valid HTTPS and update the regression policy.
+Removing the header alone cannot clear clients' cached policies.
+Do not enroll in preload or add subdomain coverage without a separate review.
+See the ALB HSTS rollout section in `DEPLOYMENT_AND_OPERATIONS.md`.
+
+### Open items and blockers
+
+**UNKNOWN - owner must supply:** Fresh approved AWS credentials, operator
+listener-attribute permissions and confirmation of live rollout after the next
+deployment. Certificate renewal/availability must remain healthy. Promote the
+short policy only after the owner confirms the rollout.
+
+**Coordination (VERIFIED):** Notification sent to the Guardian session verified
+against its checkout. No execution or reply requested.
+
+## 2026-12-09: Footer links for project support and bug reports
+
+**Classification (VERIFIED):** none. The shared author credits footer links to
+GitHub for stars and opens an email draft for bug reports. No Guardian contract,
+configuration, or sign-in behavior changed. No Guardian action required.
+
+**Verification (VERIFIED):** 11 focused Chrome tests passed, including both
+footer link destinations. Isolated wrapper PASS at 03:03Z: 121 Guardian/auth
+tests passed, 42 mocked IdP tests passed (1 skipped), and 23 mocked Guardian
+browser tests passed. Both test-only cached identity checks and the expected
+401/403 denials passed with the source report unchanged. Production build,
+whitespace, and login smoke passed. Live IdP sign-ins were not repeated.
+
+## 2026-12-09: Shared Settings cards and fluid popout
+
+**Classification (VERIFIED):** none. Gateway headers now match SSO and Guardian;
+all six Settings tabs share card presentation in `platform-settings.css`.
+The popout uses available viewport width instead of the generic 900 px cap.
+No configuration, permissions, API or identity behavior changed. No Guardian action.
+
+**Verification (VERIFIED):** isolated wrapper PASS at 02:58Z: Guardian/auth
+121 passed; mocked Okta/Authentik 42 passed, 1 skipped; mocked Guardian browser
+23 passed. Both cached identity-shape checks and expected 401/403 denials passed
+with test-only authentication, with an unchanged source report. Production build,
+whitespace and login smoke passed. Focused UI tests: 21 passed; captures/contrast:
+3 passed. Manual real sign-in for this change: Okta not repeated; Authentik not
+repeated. Focused lint retains the existing SSO `requestAnimationFrame` error.
+
+**Coordination (VERIFIED):** notification sent to the verified Guardian workspace.
+
+## 2026-12-09: Guardian settings section cards
+
+**Classification (VERIFIED):** none. Connection, Authentik, Okta and assessment
+targets now use the same card styles as SSO Integration. Configuration,
+permissions, saves and the Guardian contract are unchanged. No Guardian action.
+
+**Verification (VERIFIED):** isolated wrapper PASS at 02:43Z. Guardian/auth:
+121 passed. Mocked Okta/Authentik: 42 passed, 1 skipped. Mocked Guardian browser:
+23 passed. Both real-cache checks passed with test-only identity shapes and
+the expected 401 and 403 denials; the source report was unchanged. Production
+build, whitespace and login smoke passed. Settings/shared-controls Chrome
+regressions: 19 passed. Manual real sign-in for this change: Okta not repeated;
+Authentik not repeated.
+
+**Coordination (VERIFIED):** notification sent to the verified Guardian workspace.
+
+## 2026-12-09: Settings tab consistency and report-start heading
+
+**Classification (VERIFIED):** none. UI presentation only; no changes to
+Guardian endpoints, identities, saves, or permissions. No Guardian action.
+
+**Verification (VERIFIED):** isolated wrapper PASS. Guardian/auth: 121 passed.
+Mocked Okta/Authentik: 42 passed, 1 skipped. Mocked Guardian browser: 23 passed.
+Real cached checks passed with both test-only identity shapes and the expected
+401 and 403 denials. Production build, whitespace, and login endpoint smoke
+checks passed. Manual real Okta and Authentik sign-ins were not repeated for this
+presentation-only change; prior owner confirmation is recorded below.
+
+## 2026-12-09: Shared UI theme and field readability
+
+**Classification (VERIFIED):** none. UI presentation and browser regressions
+only; no Guardian API, token, role, or deployment changes. No Guardian action.
+
+**Verification (VERIFIED):** isolated wrapper returned PASS (exit 0).
+Guardian/auth: 121 passed. Mock Okta/Authentik: 42 passed, 1 skipped.
+Mocked Guardian browser: 23 passed. Build, whitespace, and isolated login
+endpoint smoke checks passed.
+
+**Cached acceptance (VERIFIED):** real cached evidence passed under both
+test-only identity shapes. Both produced matching results from the
+1,077-control source; the source was unchanged. Expected denials: 401 for
+missing scope and 403 for missing group membership.
+
+**Manual real sign-in (owner-confirmed):** Okta passed; Authentik passed.
+This is separate from the automated cache results. Notification submitted
+to the verified Guardian workspace session; acknowledgement not confirmed.
+
 ## 2026-12-09: Validate 2.1.6 check-in and Excel dependency compatibility
 
 **Classification (VERIFIED):** informational. **From:** OSCAL Reports assistant, uncommitted pending check-in. **To:** Guardian coding assistant.

@@ -16,7 +16,7 @@ function UseCases({ onGetStarted, onMultiReportComparison }) {
     {
       id: 1,
       icon: '🆕',
-      title: 'Fresh Deployment for New AMS Platform Implementation',
+      title: "Fresh Deployment for New Adobe's Solution Platform Implementation",
       comparisonTitle: 'Fresh Deployment',
       subtitle: 'Meet New Regulatory Standards',
       description: 'Starting from scratch with a new compliance framework',

@@ -1,0 +1,565 @@
+/* Hallmark · built: project · redesign: polish · shape: app screen · theme: shared settings (by request) · copy: verbatim */
+/* Critique: matching cards and unbalanced utility headings intentionally preserve one settings system. */
+/*
+ * Concept: Mukesh Kesharwani
+ * Contact: mukesh.kesharwani@adobe.com
+ *
+ * The only stylesheet for Platform Settings. Every tab renders a `.settings-view` root using
+ * SettingsIntro, SettingsCard, SettingsNotice, SettingsMessage and SettingsToggle from
+ * components/settings/SettingsLayout.jsx, so current and future tabs inherit this file.
+ * Rules are scoped to `.settings-view` so they win over unscoped component styles and never leak.
+ */
+.modal-content.settings-modal {
+  padding: 0;
+  width: 100%;
+  max-width: none;
+}
+
+.settings-tab-panel > * {
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Layout */
+.settings-view {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  color: var(--text-primary);
+  line-height: 1.5;
+}
+
+.settings-view .settings-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.settings-view :where(p, ul, ol, .form-group, .form-row, .form-row-2, .form-row-two-cols, .form-actions,
+  .checkbox-group, .settings-notice, .settings-message, .settings-subsection, .settings-inline-row,
+  .input-with-button, fieldset:not(.settings-card, .settings-stack)) {
+  margin: 0 0 1rem;
+}
+
+.settings-view :where(p, ul, ol, .form-group, .form-row, .form-row-2, .form-row-two-cols, .form-actions,
+  .checkbox-group, .settings-notice, .settings-message, .settings-subsection, .settings-inline-row,
+  .input-with-button, fieldset):last-child {
+  margin-bottom: 0;
+}
+
+.settings-view :is(p, li) {
+  color: var(--text-secondary);
+}
+
+.settings-view :where(h4, h5) {
+  margin: 0 0 0.5rem;
+  color: var(--text-primary);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.settings-view :is(ul, ol) {
+  padding-inline-start: 1.25rem;
+}
+
+.settings-view a {
+  color: var(--info-fg);
+  text-decoration: underline;
+}
+
+.settings-view code {
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+  background: var(--surface-panel);
+  color: var(--text-primary);
+  font-size: 0.85em;
+}
+
+.settings-view .settings-loading {
+  padding: 3rem 0;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+/* Intro */
+.settings-view .settings-intro {
+  padding: 0 0 1rem;
+  border-bottom: 1px solid var(--border-divider);
+}
+
+.settings-view .settings-intro-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.settings-view .settings-intro-heading > :is(h2, h3) {
+  margin: 0;
+  color: var(--info-fg);
+  font-size: 1.17rem;
+  font-weight: 700;
+}
+
+.settings-view .settings-intro > p {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+}
+
+.settings-view .settings-intro > :is(.settings-notice, .settings-message) {
+  margin: 0.75rem 0 0;
+}
+
+/* Cards */
+.settings-view .settings-card {
+  min-width: 0;
+  margin: 0;
+  padding: 1.5rem;
+  border: 2px solid var(--border-control);
+  border-radius: 8px;
+  background: var(--surface-subtle);
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.settings-view .settings-card:hover {
+  border-color: var(--action-bg);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--action-bg) 10%, transparent);
+}
+
+.settings-view .settings-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin: 0 0 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border-divider);
+}
+
+.settings-view .settings-card-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.settings-view .settings-card-icon {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.settings-view .settings-card-title > :is(h3, h4, h5) {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.settings-view .settings-subsection {
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-divider);
+}
+
+.settings-view .settings-subsection > :is(h4, h5) {
+  margin: 0 0 0.5rem;
+  color: var(--text-primary);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.settings-view fieldset:not(.settings-card, .settings-stack) {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--border-divider);
+  border-radius: var(--radius-control);
+}
+
+.settings-view legend {
+  padding: 0 0.25rem;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* Sub-navigation inside a tab */
+.settings-view .settings-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border-bottom: 2px solid var(--border-divider);
+}
+
+.settings-view .settings-subtab {
+  margin-bottom: -2px;
+  padding: 0.625rem 1rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.settings-view .settings-subtab:hover {
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+}
+
+.settings-view .settings-subtab.active {
+  border-bottom-color: var(--selection-fg);
+  background: var(--selection-bg);
+  color: var(--selection-fg);
+}
+
+/* Notices, messages and save status. Icons or words always accompany colour. */
+.settings-view :is(.settings-notice, .settings-message, .verification-status) {
+  padding: 0.75rem 1rem;
+  border: 1px solid currentColor;
+  border-inline-start-width: 4px;
+  border-radius: var(--radius-control);
+  font-size: 0.9rem;
+}
+
+.settings-view :is(.settings-notice, .settings-message, .verification-status) :is(p, li, strong, a, code, small) {
+  color: inherit;
+}
+
+.settings-view :is(.settings-notice, .settings-message).info {
+  background: var(--info-bg);
+  color: var(--info-fg);
+}
+
+.settings-view :is(.settings-notice, .settings-message, .verification-status).warning {
+  background: var(--warning-bg);
+  color: var(--warning-fg);
+}
+
+.settings-view :is(.settings-message.success, .verification-status.verified) {
+  background: var(--success-bg);
+  color: var(--success-fg);
+}
+
+.settings-view .settings-message.error {
+  background: var(--error-bg);
+  color: var(--error-fg);
+}
+
+.settings-view .settings-message.preformatted {
+  white-space: pre-wrap;
+  line-height: 1.45;
+}
+
+.settings-view .settings-message pre {
+  max-height: 300px;
+  margin: 0.5rem 0 0;
+  overflow: auto;
+  background: transparent;
+  color: inherit;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.settings-view .verification-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.settings-view .verification-details {
+  margin-top: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.settings-view .last-saved-indicator {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.settings-view .settings-field-warning {
+  color: var(--warning-fg);
+  font-weight: 600;
+}
+
+/* Toggle: the real checkbox covers the switch so it stays focusable and clickable. */
+.settings-view .toggle-switch {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.settings-view .toggle-switch input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.settings-view .toggle-slider {
+  position: relative;
+  flex-shrink: 0;
+  width: 44px;
+  height: 24px;
+  border-radius: 24px;
+  background: var(--border-control);
+  transition: background-color 0.2s ease;
+}
+
+.settings-view .toggle-slider::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--action-fg);
+  transition: transform 0.2s ease;
+}
+
+.settings-view .toggle-switch input:checked + .toggle-slider {
+  background: var(--action-bg);
+}
+
+.settings-view .toggle-switch input:checked + .toggle-slider::before {
+  transform: translateX(20px);
+}
+
+.settings-view .toggle-switch input:focus-visible + .toggle-slider {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.settings-view .toggle-switch:has(input:disabled) {
+  cursor: not-allowed;
+}
+
+.settings-view .toggle-switch input:disabled + .toggle-slider {
+  background: var(--disabled-bg);
+  border-color: var(--border-divider);
+}
+
+.settings-view .toggle-switch input:disabled + .toggle-slider::before {
+  background: var(--disabled-fg);
+}
+
+.settings-view .toggle-switch input:disabled ~ .toggle-label {
+  color: var(--disabled-fg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-view :is(.settings-card, .toggle-slider, .toggle-slider::before) {
+    transition: none;
+  }
+}
+
+.settings-view .toggle-label {
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* Forms */
+.settings-view .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.settings-view .form-group > label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.settings-view :is(.form-group > label:has(> input[type="checkbox"]), .checkbox-label) {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.settings-view .checkbox-label {
+  display: flex;
+}
+
+.settings-view .checkbox-label::before,
+.settings-view .checkbox-label::after {
+  content: none;
+}
+
+.settings-view .checkbox-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.settings-view :is(.form-group small, .form-text) {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 400;
+}
+
+.settings-view :is(.form-row, .form-row-2, .form-row-two-cols) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.settings-view :is(.form-row, .form-row-2, .form-row-two-cols) > .form-group {
+  margin: 0;
+}
+
+.settings-view :is(.form-row, .form-row-2, .form-row-two-cols) > .form-group:has(> .toggle-switch:only-child) {
+  justify-content: flex-end;
+}
+
+.settings-view :is(.input-with-button, .settings-inline-row) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.settings-view :is(.input-with-button, .settings-inline-row) > input {
+  flex: 1 1 12rem;
+  width: auto;
+  min-width: 0;
+}
+
+.settings-view .settings-inline-row > select {
+  flex: 0 0 10rem;
+  width: auto;
+}
+
+/* Buttons */
+.settings-view :is(.btn-primary, .btn-secondary, .btn-outline-secondary, .btn-danger, .btn-test) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background-image: none;
+  box-shadow: none;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transform: none;
+}
+
+.settings-view .btn-primary {
+  background-color: var(--action-bg);
+  color: var(--action-fg);
+}
+
+.settings-view .btn-primary:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--action-bg) 90%, var(--action-fg));
+}
+
+.settings-view :is(.btn-secondary, .btn-outline-secondary, .btn-test) {
+  border-color: var(--border-control);
+  background-color: var(--surface-panel);
+  color: var(--text-primary);
+}
+
+.settings-view :is(.btn-secondary, .btn-outline-secondary, .btn-test):hover:not(:disabled) {
+  background-color: var(--surface-subtle);
+}
+
+.settings-view .btn-danger {
+  border-color: var(--error-fg);
+  background-color: var(--error-bg);
+  color: var(--error-fg);
+}
+
+.settings-view .btn-danger:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--error-bg) 85%, var(--error-fg));
+}
+
+.settings-view :is(.btn-primary, .btn-secondary, .btn-outline-secondary, .btn-danger, .btn-test):disabled {
+  border-color: var(--border-divider);
+  background-color: var(--disabled-bg);
+  color: var(--disabled-fg);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.settings-view .btn-large {
+  padding: 0.875rem 1.75rem;
+  font-size: 1rem;
+}
+
+.settings-view :is(.form-actions, .settings-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.settings-view .settings-actions {
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-divider);
+}
+
+.settings-tabs-container :is(.form-group, .settings-card) {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 768px) {
+  .settings-view {
+    padding: 1rem;
+  }
+
+  .settings-view .settings-card {
+    padding: 1rem;
+  }
+
+  .settings-view .settings-card-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .settings-view :is(.form-row, .form-row-2, .form-row-two-cols) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-view .settings-inline-row > select {
+    flex: 1 1 10rem;
+  }
+}

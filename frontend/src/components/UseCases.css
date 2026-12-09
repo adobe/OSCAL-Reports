@@ -92,19 +92,19 @@
 }
 
 .usecase-title-section h3 {
-  color: #333;
+  color: var(--text-primary);
   margin: 0;
   font-size: 1.5rem;
 }
 
 .usecase-subtitle {
-  color: #666;
+  color: var(--text-secondary);
   margin: 0.25rem 0 0 0;
   font-size: 0.95rem;
 }
 
 .usecase-description {
-  color: #555;
+  color: var(--text-secondary);
   font-size: 1rem;
   margin-bottom: 1.5rem;
   line-height: 1.5;
@@ -112,7 +112,7 @@
 
 .usecase-features h4,
 .usecase-workflow h4 {
-  color: #333;
+  color: var(--text-primary);
   font-size: 1.1rem;
   margin-bottom: 0.75rem;
 }
@@ -124,7 +124,7 @@
 }
 
 .usecase-features li {
-  color: #555;
+  color: var(--text-secondary);
   padding: 0.25rem 0;
   display: flex;
   align-items: flex-start;
@@ -174,7 +174,7 @@
 
 .step-action {
   font-size: 0.75rem;
-  color: #555;
+  color: var(--text-secondary);
   text-align: center;
   line-height: 1.2;
 }
@@ -303,7 +303,7 @@
 }
 
 .tooltip-table td {
-  color: #333;
+  color: var(--text-primary);
   font-size: 0.85rem;
   text-align: left;
 }
@@ -419,13 +419,13 @@
 }
 
 .getting-started-section h3 {
-  color: #333;
+  color: var(--text-primary);
   margin-bottom: 1rem;
   font-size: 2rem;
 }
 
 .getting-started-section p {
-  color: #666;
+  color: var(--text-secondary);
   margin-bottom: 2rem;
   font-size: 1.1rem;
 }
@@ -458,13 +458,13 @@
 }
 
 .info-box h4 {
-  color: #333;
+  color: var(--text-primary);
   margin: 0.5rem 0;
   font-size: 1.1rem;
 }
 
 .info-box p {
-  color: #666;
+  color: var(--text-secondary);
   margin: 0;
   font-size: 0.95rem;
   line-height: 1.4;

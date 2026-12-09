@@ -42,13 +42,13 @@
 
 .ccm-upload-card .card-header h2 {
   margin: 0 0 0.75rem 0;
-  color: #1f2937;
+  color: var(--text-primary);
   font-size: 1.75rem;
   font-weight: 600;
 }
 
 .ccm-upload-card .card-header .text-muted {
-  color: #6b7280;
+  color: var(--text-muted);
   font-size: 0.95rem;
   line-height: 1.6;
   margin: 0;
@@ -68,7 +68,7 @@
   padding: 3rem 2rem;
   text-align: center;
   transition: all 0.3s ease;
-  background-color: #f9fafb;
+  background-color: var(--surface-subtle);
   cursor: pointer;
   width: 100% !important;
   max-width: 100%;
@@ -78,7 +78,7 @@
 
 .drop-zone:hover {
   border-color: #ED1C24;
-  background-color: #f3f4f6;
+  background-color: var(--surface-subtle);
 }
 
 .drop-zone.drag-active {
@@ -110,7 +110,7 @@
 .upload-text {
   font-size: 1.1rem;
   font-weight: 500;
-  color: #374151;
+  color: var(--text-secondary);
   margin: 0.5rem 0;
 }
 
@@ -146,14 +146,14 @@
 
 .file-name {
   font-weight: 600;
-  color: #1f2937;
+  color: var(--text-primary);
   margin: 0 0 0.25rem 0;
   font-size: 1rem;
   word-break: break-word;
 }
 
 .file-size {
-  color: #6b7280;
+  color: var(--text-muted);
   font-size: 0.875rem;
   margin: 0;
 }
@@ -222,7 +222,7 @@
 .info-box ul {
   margin: 0 0 0.75rem 0;
   padding-left: 1.5rem;
-  color: #374151;
+  color: var(--text-secondary);
   line-height: 1.7;
 }
 
@@ -231,7 +231,7 @@
 }
 
 .info-box ul li strong {
-  color: #1f2937;
+  color: var(--text-primary);
   font-weight: 600;
 }
 
@@ -248,7 +248,7 @@
 }
 
 .info-box .text-muted {
-  color: #6b7280;
+  color: var(--text-muted);
   font-size: 0.875rem;
   line-height: 1.5;
   margin: 0;
@@ -294,14 +294,14 @@
 
 .btn-secondary {
   background: var(--surface-card);
-  color: #6b7280;
+  color: var(--text-muted);
   border: 2px solid #d1d5db;
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: #f9fafb;
+  background: var(--surface-subtle);
   border-color: #9ca3af;
-  color: #374151;
+  color: var(--text-secondary);
 }
 
 .btn:disabled {

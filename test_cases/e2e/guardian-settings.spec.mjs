@@ -158,16 +158,158 @@ test('settings tabs follow the requested order with gateway configuration separa
   await nav.getByRole('button', { name: /Guardian Agent Integration/ }).click();
   await expect(harness.getByText('When you configure an Azure API Gateway here', { exact: false })).toHaveCount(0);
   await expect(harness.getByRole('heading', { name: /How to Use API Gateway/ })).toHaveCount(0);
-  for (const title of ['Generic SSO / Authentik identity', 'Okta identity']) {
-    const legend = harness.locator('legend').filter({ hasText: title });
-    await expect(legend).toHaveCSS('font-size', '20px');
-    await expect(legend).toHaveCSS('color', 'rgb(30, 41, 59)');
-    await expect(legend.locator('[aria-hidden="true"]')).toBeVisible();
-  }
   await nav.getByRole('button', { name: /API Gateway Configuration/ }).click();
   await expect(harness.getByRole('heading', { name: /AWS API Gateway/ })).toBeVisible();
   await expect(harness.getByRole('heading', { name: /Azure API Gateway/ })).toBeVisible();
   await expect(harness.getByRole('heading', { name: 'Guardian Assessment Fetch' })).toHaveCount(0);
+});
+
+// Every Platform Settings tab, including ones added later, must render through the shared
+// SettingsIntro/SettingsCard contract in frontend/src/components/settings/SettingsLayout.jsx.
+const LEGACY_LAYOUT = [
+  '.provider-config', '.provider-header', '.provider-title', '.provider-icon', '.settings-section', '.ai-section',
+  '.config-group', '.config-section', '.section-header', '.section-header-row', '.section-title', '.settings-header',
+  '.database-integration-header', '.messaging-config-header', '.read-only-banner', '.settings-read-only',
+  '.save-message', '.sso-message', '.ai-message', '.message', '.test-result',
+].join(', ');
+
+async function inspectSettingsView(panel) {
+  return panel.evaluate((root, legacy) => {
+    const visible = element => element.getClientRects().length > 0;
+    const pick = (element, keys) => Object.fromEntries(keys.map(key => [key, getComputedStyle(element)[key]]));
+    const all = selector => [...root.querySelectorAll(selector)].filter(visible);
+    const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const rgba = color => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      return [...context.getImageData(0, 0, 1, 1).data];
+    };
+    const blend = ([r, g, b, alpha], under) => [r, g, b].map((value, i) => (value * alpha + under[i] * (255 - alpha)) / 255);
+    const luminance = rgb => rgb.map(value => {
+      const n = value / 255;
+      return n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4;
+    }).reduce((sum, channel, i) => sum + channel * [.2126, .7152, .0722][i], 0);
+    const ratio = (color, background) => {
+      const a = luminance(blend(rgba(color), background));
+      const b = luminance(background);
+      return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+    };
+    const contrast = [];
+    for (const element of all('h2, h3, h4, h5, label, small, p, li, a, strong, .toggle-label, button, input, select, textarea')) {
+      if (element.matches(':disabled, [type=checkbox], [type=radio]') || !element.textContent.trim() && !element.matches('input, select, textarea')) {
+        continue;
+      }
+      const ancestors = [];
+      for (let node = element; node; node = node.parentElement) ancestors.unshift(node);
+      const background = ancestors.reduce((under, node) => blend(rgba(getComputedStyle(node).backgroundColor), under), [255, 255, 255]);
+      const css = getComputedStyle(element);
+      const checks = [['text', css.webkitTextFillColor || css.color, 4.5]];
+      if (element.matches('input, select, textarea')) {
+        checks.push(['border', css.borderTopColor, 3]);
+        if (element.placeholder) checks.push(['placeholder', getComputedStyle(element, '::placeholder').color, 4.5]);
+      }
+      for (const [kind, color, minimum] of checks) {
+        const value = ratio(color, background);
+        if (value < minimum) contrast.push(`${element.tagName.toLowerCase()} "${(element.textContent || element.name || '').trim().slice(0, 40)}" ${kind} ${value.toFixed(2)}`);
+      }
+    }
+    const topCards = all('.settings-card').filter(card => !card.parentElement.closest('.settings-card'));
+    return {
+      legacy: all(legacy).map(element => `${element.tagName.toLowerCase()}.${element.className}`),
+      checkboxEnables: all('input[type=checkbox]:not(.toggle-switch input)')
+        .map(input => (input.labels?.[0]?.textContent || input.getAttribute('aria-label') || '').trim())
+        .filter(text => /^enable\b/i.test(text)),
+      inlineColours: all('[style]').filter(element => /color|background|border/i.test(element.getAttribute('style')))
+        .map(element => `${element.tagName.toLowerCase()} ${element.getAttribute('style')}`),
+      cards: all('.settings-card').map(card => JSON.stringify(pick(card, ['backgroundColor', 'borderTopWidth', 'borderTopColor', 'borderRadius', 'paddingInlineStart']))),
+      cardHeaders: all('.settings-card-header').map(header => JSON.stringify(pick(header, ['borderBottomWidth', 'borderBottomColor', 'paddingBottom', 'marginBottom']))),
+      cardTitles: all('.settings-card-title > :is(h3, h4, h5)').map(title => JSON.stringify(pick(title, ['color', 'fontSize', 'fontWeight']))),
+      introTitles: all('.settings-intro-heading > :is(h2, h3)').map(title => JSON.stringify(pick(title, ['color', 'fontSize', 'fontWeight']))),
+      intros: all('.settings-intro').map(intro => JSON.stringify(pick(intro, ['borderBottomWidth', 'borderBottomColor', 'paddingInlineStart']))),
+      toggles: all('.toggle-slider').map(slider => JSON.stringify(pick(slider, ['width', 'height', 'borderRadius']))),
+      hiddenToggleInputs: [...root.querySelectorAll('.toggle-switch input')].filter(input => getComputedStyle(input).display === 'none').length,
+      topCardBounds: topCards.map(card => {
+        const { left, width } = card.getBoundingClientRect();
+        return JSON.stringify({ left: Math.round(left), width: Math.round(width) });
+      }),
+      contrast,
+      overflow: root.scrollWidth - root.clientWidth,
+    };
+  }, LEGACY_LAYOUT);
+}
+
+for (const [scheme, width] of [['light', 1440], ['dark', 390]]) {
+  test(`every Platform Settings tab follows the shared layout contract in ${scheme} at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    const { harness } = await mount(page, ROLES.PLATFORM_ADMIN, false, null);
+    await page.waitForLoadState('networkidle');
+    const nav = harness.locator('.settings-tabs-nav');
+    const panel = harness.locator('.settings-tabs-content');
+    const tabs = await nav.getByRole('button').allTextContents();
+    expect(tabs.length).toBeGreaterThanOrEqual(6);
+    const views = [];
+    for (const tab of tabs) {
+      await nav.getByRole('button', { name: tab, exact: true }).click();
+      await expect(panel.locator('.settings-card').first()).toBeVisible();
+      const subTabs = await panel.locator('.settings-subtab').allTextContents();
+      for (const subTab of subTabs.length ? subTabs : [null]) {
+        if (subTab) await panel.locator('.settings-subtab', { hasText: subTab }).click();
+        const name = subTab ? `${tab.trim()} / ${subTab.trim()}` : tab.trim();
+        await page.mouse.move(0, 0);
+        await panel.screenshot({ path: testInfo.outputPath(`${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${scheme}.png`) });
+        views.push({ name, ...await inspectSettingsView(panel) });
+      }
+    }
+    const unique = key => [...new Set(views.flatMap(view => view[key]))];
+    for (const view of views) {
+      expect.soft(view.cards.length, `${view.name} renders shared cards`).toBeGreaterThan(0);
+      expect.soft(view.legacy, `${view.name} legacy layout classes`).toEqual([]);
+      expect.soft(view.checkboxEnables, `${view.name} enable switches use the shared toggle`).toEqual([]);
+      expect.soft(view.inlineColours, `${view.name} inline colours`).toEqual([]);
+      expect.soft(view.hiddenToggleInputs, `${view.name} toggles stay keyboard reachable`).toBe(0);
+      expect.soft(view.contrast, `${view.name} rendered contrast`).toEqual([]);
+      expect.soft(view.overflow, `${view.name} horizontal overflow`).toBeLessThanOrEqual(0);
+    }
+    for (const key of ['cards', 'cardHeaders', 'cardTitles', 'introTitles', 'intros', 'toggles', 'topCardBounds']) {
+      expect.soft(unique(key), `${key} identical across every tab`).toHaveLength(1);
+    }
+  });
+}
+
+test('Slack and Database enable controls are keyboard-operable header toggles', async ({ page }) => {
+  const { harness } = await mount(page, ROLES.PLATFORM_ADMIN, false, null);
+  const nav = harness.locator('.settings-tabs-nav');
+  const panel = harness.locator('.settings-tabs-content');
+  await nav.getByRole('button', { name: /Slack/ }).click();
+  const messaging = panel.getByRole('checkbox', { name: 'Enable Slack messaging' });
+  await expect(panel.locator('.settings-card-header .toggle-switch input[aria-label="Enable Slack messaging"]')).toHaveCount(1);
+  await messaging.focus();
+  await page.keyboard.press('Space');
+  await expect(messaging).toBeChecked();
+  const slack = panel.getByRole('checkbox', { name: 'Enable Slack Notifications' });
+  await expect(panel.locator('.settings-card-header .toggle-switch input[aria-label="Enable Slack Notifications"]')).toHaveCount(1);
+  await slack.focus();
+  await page.keyboard.press('Space');
+  await expect(slack).toBeChecked();
+  await expect(panel.locator('.toggle-switch:has(input[aria-label="Enable Slack Notifications"]) .toggle-label')).toHaveText('Enabled');
+  await nav.getByRole('button', { name: /Database/ }).click();
+  const database = panel.getByRole('checkbox', { name: 'Enable Database Integration' });
+  await expect(panel.locator('.settings-card-header .toggle-switch input[aria-label="Enable Database Integration"]')).toHaveCount(1);
+  await database.focus();
+  await page.keyboard.press('Space');
+  await expect(database).toBeChecked();
+});
+
+test('Guardian identity cards keep accessible group names, headings and decorative icons', async ({ page }) => {
+  const { harness } = await mount(page);
+  for (const name of ['Guardian connection', 'Generic SSO / Authentik identity', 'Okta identity', 'Assessment targets']) {
+    const group = harness.getByRole('group', { name, exact: true });
+    await expect(group).toHaveClass(/settings-card/);
+    await expect(group.getByRole('heading', { name, level: 4 })).toBeVisible();
+    await expect(group.locator('.settings-card-icon[aria-hidden="true"]').first()).toBeVisible();
+  }
 });
 
 test('Guardian toggle supports keyboard changes and preserves enabled state after saving', async ({ page }) => {
@@ -195,7 +337,7 @@ test('Guardian toggle supports keyboard changes and preserves enabled state afte
 for (const [provider, component] of [['AWS', 'ControlItem'], ['Azure', 'ControlItemCCM']]) {
   test(`${provider} gateway settings retain Fetch Data routing in ${component}`, async ({ page }) => {
     const { harness, submissions } = await mount(page, ROLES.PLATFORM_ADMIN, false, 'API Gateway Configuration');
-    const section = harness.locator('.settings-section').filter({
+    const section = harness.locator('.settings-card').filter({
       has: page.getByRole('heading', { name: new RegExp(`${provider} API Gateway`) }),
     });
     await section.getByRole('checkbox').check();

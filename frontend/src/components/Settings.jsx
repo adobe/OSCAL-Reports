@@ -10,8 +10,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import axios from '../utils/safeAxios.js';
 import { useAuth } from '../contexts/AuthContext';
 import { buildAuthenticatedJsonHeaders } from '../utils/authenticatedFetch.js';
-import './Settings.css';
 import GuardianSettings from './GuardianSettings.jsx';
+import { SettingsCard, SettingsIntro, SettingsMessage, SettingsNotice, SettingsToggle } from './settings/SettingsLayout.jsx';
+import '../styles/platform-settings.css';
 
 function Settings({ integration = 'guardian' }) {
   const isGuardian = integration === 'guardian';
@@ -233,55 +234,38 @@ function Settings({ integration = 'guardian' }) {
     }
   };
 
+  const adminNotice = <p>🔒 <strong>Administrator Access Only:</strong> This page can only be modified by the platform Administrator</p>;
+
   if (isLoading) {
     return (
-      <div className="settings-container">
-        <div className="settings-header">
-          <h2>{title}</h2>
-          <p className="settings-subtitle">Loading settings from server...</p>
-          <p className="settings-subtitle" style={{ fontSize: '0.85rem', color: '#d97706', marginTop: '0.5rem', fontWeight: '500' }}>
-            🔒 <strong>Administrator Access Only:</strong> This page can only be modified by the platform Administrator
-          </p>
-        </div>
-        <div style={{ textAlign: 'center', padding: '3rem' }}>
-          <div className="spinner">⏳ Loading...</div>
-        </div>
+      <div className="settings-view">
+        <SettingsIntro title={title}>
+          <p>Loading settings from server...</p>
+          {adminNotice}
+        </SettingsIntro>
+        <div className="settings-loading" role="status">⏳ Loading...</div>
       </div>
     );
   }
 
+  const messageVariant = saveMessage.includes('✅') ? 'success' : saveMessage.includes('🔄') ? 'info' : 'error';
+
   return (
-    <div className="settings-container">
-      <div className="settings-header">
-        <h2>{title}</h2>
-        <p className="settings-subtitle">{isGuardian
+    <div className="settings-view">
+      <SettingsIntro title={title}>
+        <p>{isGuardian
           ? 'Configure Guardian assessment endpoints, identities and authorized targets. Save Settings to apply changes.'
           : 'Configure AWS and Azure API Gateway endpoints for automated control monitoring. Test Connection uses the URL in the form without saving; Save Settings persists changes.'}</p>
-        <p className="settings-subtitle" style={{ fontSize: '0.85rem', color: '#718096', marginTop: '0.5rem' }}>
-          💾 <strong>Server-side storage:</strong> Settings are saved on the server and persist across deployments
-        </p>
-        <p className="settings-subtitle" style={{ fontSize: '0.85rem', color: '#d97706', marginTop: '0.5rem', fontWeight: '500' }}>
-          🔒 <strong>Administrator Access Only:</strong> This page can only be modified by the platform Administrator
-        </p>
+        <p>💾 <strong>Server-side storage:</strong> Settings are saved on the server and persist across deployments</p>
+        {adminNotice}
         {isReadOnly && (
-          <div style={{ 
-            background: '#fff3cd', 
-            color: '#856404', 
-            padding: '1rem', 
-            borderRadius: '6px', 
-            marginTop: '1rem',
-            border: '1px solid #ffc107'
-          }}>
+          <SettingsNotice variant="warning">
             ⚠️ <strong>Read-Only Mode:</strong> You are viewing settings in read-only mode. Only Platform Administrators can make changes.
-          </div>
+          </SettingsNotice>
         )}
-      </div>
+      </SettingsIntro>
 
-      {saveMessage && (
-        <div role={saveMessage.includes('✅') ? 'status' : 'alert'} className={`save-message ${saveMessage.includes('✅') ? 'success' : saveMessage.includes('🔄') ? 'info' : 'error'}`}>
-          {saveMessage}
-        </div>
-      )}
+      <SettingsMessage variant={messageVariant}>{saveMessage}</SettingsMessage>
 
       {/* Config Verification Status */}
       {verificationStatus && (
@@ -319,26 +303,19 @@ function Settings({ integration = 'guardian' }) {
         </div>
       )}
 
-      <div className="settings-content">
+      <div className="settings-stack">
         {!isGuardian && <>
         {/* AWS API Gateway */}
-        <div className="settings-section">
-          <div className="section-header">
-            <div className="section-title">
-              <h3>☁️ AWS API Gateway</h3>
-              <label className="toggle-switch">
-                <input
-                  type="checkbox"
-                  checked={gateways.aws.enabled}
-                  onChange={(e) => handleGatewayChange('aws', 'enabled', e.target.checked)}
-                  disabled={isReadOnly}
-                />
-                <span className="toggle-slider"></span>
-                <span className="toggle-label">{gateways.aws.enabled ? 'Enabled' : 'Disabled'}</span>
-              </label>
-            </div>
-          </div>
-
+        <SettingsCard
+          icon="☁️"
+          title="AWS API Gateway"
+          actions={<SettingsToggle
+            ariaLabel="Enable AWS API Gateway"
+            checked={gateways.aws.enabled}
+            onChange={(e) => handleGatewayChange('aws', 'enabled', e.target.checked)}
+            disabled={isReadOnly}
+          />}
+        >
           <div className="gateway-form">
             <div className="form-group">
               <label>
@@ -393,26 +370,19 @@ function Settings({ integration = 'guardian' }) {
             </div>
 
           </div>
-        </div>
+        </SettingsCard>
 
         {/* Azure API Gateway */}
-        <div className="settings-section">
-          <div className="section-header">
-            <div className="section-title">
-              <h3>🔷 Azure API Gateway</h3>
-              <label className="toggle-switch">
-                <input
-                  type="checkbox"
-                  checked={gateways.azure.enabled}
-                  onChange={(e) => handleGatewayChange('azure', 'enabled', e.target.checked)}
-                  disabled={isReadOnly}
-                />
-                <span className="toggle-slider"></span>
-                <span className="toggle-label">{gateways.azure.enabled ? 'Enabled' : 'Disabled'}</span>
-              </label>
-            </div>
-          </div>
-
+        <SettingsCard
+          icon="🔷"
+          title="Azure API Gateway"
+          actions={<SettingsToggle
+            ariaLabel="Enable Azure API Gateway"
+            checked={gateways.azure.enabled}
+            onChange={(e) => handleGatewayChange('azure', 'enabled', e.target.checked)}
+            disabled={isReadOnly}
+          />}
+        >
           <div className="gateway-form">
             <div className="form-group">
               <label>
@@ -447,7 +417,7 @@ function Settings({ integration = 'guardian' }) {
             </div>
 
           </div>
-        </div>
+        </SettingsCard>
         </>}
 
         {isGuardian && guardianSettings && <GuardianSettings
@@ -455,23 +425,18 @@ function Settings({ integration = 'guardian' }) {
           disabled={isReadOnly || isSaving || loadFailed} formRef={guardianForm}
         />}
 
-        {/* Save Button */}
-        <div className="settings-section">
-          <div className="save-section">
-            <button 
-              className="btn-primary btn-large" 
-              onClick={handleSave}
-              disabled={isSaving || isTestingGateway || isReadOnly || loadFailed}
-            >
-              {isSaving ? '⏳ Saving...' : (isReadOnly ? '🔒 Read-Only (Admin Access Required)' : '💾 Save Settings')}
-            </button>
-          </div>
+        <div className="settings-actions">
+          <button
+            className="btn-primary btn-large"
+            onClick={handleSave}
+            disabled={isSaving || isTestingGateway || isReadOnly || loadFailed}
+          >
+            {isSaving ? '⏳ Saving...' : (isReadOnly ? '🔒 Read-Only (Admin Access Required)' : '💾 Save Settings')}
+          </button>
         </div>
 
         {/* Instructions */}
-        {!isGuardian && <div className="settings-section">
-          <h3>📖 How to Use API Gateway</h3>
-          <div className="info-box">
+        {!isGuardian && <SettingsCard icon="📖" title="How to Use API Gateway" headingLevel={3}>
             <h4>1. Configure Your API Gateway</h4>
             <p>Set up AWS API Gateway or Azure API Management with appropriate authentication (IAM, Cognito, Azure AD, API keys, etc.)</p>
 
@@ -488,8 +453,7 @@ function Settings({ integration = 'guardian' }) {
               <li>✅ Supports IAM roles, OAuth2, API keys</li>
               <li>✅ Automatic credential rotation</li>
             </ul>
-          </div>
-        </div>}
+        </SettingsCard>}
       </div>
     </div>
   );

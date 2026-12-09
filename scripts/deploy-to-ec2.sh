@@ -67,6 +67,7 @@
 #   DEPLOY_USE_ASG_IP           Default 1: resolve Green/Blue public IP from live ASG (fallback: Terraform output).
 #   DEPLOY_SKIP_OS_PACKAGE_UPDATE  Default 1: skip dnf/yum upgrade during deploy (prevents kernel reboot / ASG recycle).
 #   DEPLOY_TERRAFORM_APPLY      Default 0: skip terraform apply at end of deploy (run separately when infra changes are intended).
+#   Normal deploys enforce ALB HSTS max-age=3600 and verify the custom HTTPS domain; --update-s3 remains upload-only.
 
 set -e
 
@@ -96,6 +97,8 @@ source "$REPO_ROOT/scripts/lib/session-secret-systemd.sh"
 source "$REPO_ROOT/scripts/lib/generic-oidc-tls-systemd.sh"
 # shellcheck source=./lib/ssm-transport.sh disable=SC1091
 source "$REPO_ROOT/scripts/lib/ssm-transport.sh"
+# shellcheck source=./lib/alb-hsts.sh disable=SC1091
+source "$REPO_ROOT/scripts/lib/alb-hsts.sh"
 
 # Default to aws4403.
 TERRAFORM_DIR="${TERRAFORM_DIR:-$REPO_ROOT/terraform/envs/aws4403}"
@@ -1389,6 +1392,8 @@ cleanup_deploy_exit() {
 }
 trap cleanup_deploy_exit EXIT
 
+deploy_hsts_enforce || exit 1
+
 # Passive-first both (active_passive) or legacy order (active first when both without passive-first).
 if [ "${DEPLOY_PASSIVE_FIRST_FLOW:-0}" = "1" ]; then
   deploy_passive_first_both || exit 1
@@ -1492,7 +1497,7 @@ if [ -n "$BLUE_IP" ] && [ "${DEPLOY_BLUE:-0}" = "1" ]; then
 fi
 
 # Summary: deployed instances and health
-print_success "Deploy complete."
+print_info "Instance deployment steps complete; final ALB HSTS verification still required."
 if [ -f "$DEPLOY_RESULTS_FILE" ] && [ -s "$DEPLOY_RESULTS_FILE" ]; then
   echo ""
   print_info "Summary:"
@@ -1616,3 +1621,6 @@ check_acm_validation_and_ticket() {
 }
 
 check_acm_validation_and_ticket "$TERRAFORM_DIR"
+
+deploy_hsts_verify || exit 1
+print_success "Deploy complete."

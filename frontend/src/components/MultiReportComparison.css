@@ -6,7 +6,7 @@
  */
 .multi-report-comparison {
   min-height: 100vh;
-  background: linear-gradient(135deg, #ED1C24 0%, #2C2C2C 100%);
+  background: var(--surface-canvas);
   padding: 0 0 2rem 0;
   width: 100%;
   max-width: 100%;
@@ -192,24 +192,7 @@
 
 .csp-type-select {
   flex: 1;
-  padding: 0.5rem 1rem;
-  border: 1px solid #cbd5e0;
-  border-radius: 6px;
-  font-size: 0.9rem;
-  background: var(--surface-card);
-  cursor: pointer;
-  transition: all 0.3s ease;
-  min-width: 0; /* Allow shrinking */
-}
-
-.csp-type-select:hover {
-  border-color: var(--primary);
-}
-
-.csp-type-select:focus {
-  outline: none;
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(237, 28, 36, 0.1);
+  min-width: 0;
 }
 
 .upload-body {
@@ -265,8 +248,8 @@
   align-items: center;
   justify-content: center;
   padding: 1rem 1.5rem;
-  background: var(--primary);
-  color: white;
+  background: var(--action-bg);
+  color: var(--action-fg);
   border-radius: 8px;
   cursor: pointer;
   font-weight: 500;
@@ -282,18 +265,25 @@
 
 .file-upload-btn:hover,
 .upload-options .btn-primary:hover:not(:disabled) {
-  background: var(--primary-dark);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+  background: color-mix(in srgb, var(--action-bg) 90%, var(--action-fg));
 }
 
 .upload-options .btn-primary:disabled {
-  opacity: 0.6;
+  background: var(--disabled-bg);
+  color: var(--disabled-fg);
   cursor: not-allowed;
 }
 
 .file-upload-btn input[type="file"] {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.file-upload-btn:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .uploaded-info {
@@ -438,14 +428,14 @@
 
 .report-info strong {
   display: block;
-  color: #2d3748;
+  color: var(--text-primary);
   font-size: 1.1rem;
   margin-bottom: 0.5rem;
 }
 
 .report-info small {
   display: block;
-  color: #718096;
+  color: var(--text-muted);
   font-size: 0.85rem;
   margin-top: 0.5rem;
 }
@@ -485,12 +475,12 @@
 
 .diff-label {
   font-weight: 600;
-  color: #2d3748;
+  color: var(--text-primary);
   min-width: 150px;
 }
 
 .diff-value {
-  color: #718096;
+  color: var(--text-muted);
 }
 
 /* Controls Comparison Table */
@@ -552,11 +542,11 @@
 }
 
 .comparison-table tr.has-differences {
-  background: #fff5f5;
+  background: var(--selection-bg);
 }
 
 .comparison-table tr:hover {
-  background: #f7fafc;
+  background: var(--surface-subtle);
 }
 
 .comparison-table thead tr.comparison-filter-row th {
@@ -578,7 +568,7 @@
 .comparison-table td.no-results {
   text-align: center;
   padding: 2rem;
-  color: #718096;
+  color: var(--text-muted);
   border-right: none;
 }
 
@@ -599,11 +589,11 @@
 }
 
 .status-not-applicable {
-  background: #e2e8f0;
+  background: var(--surface-subtle);
   padding: 0.5rem;
   border-radius: 6px;
   font-weight: 500;
-  color: #4a5568;
+  color: var(--text-secondary);
 }
 
 .status-not-found {
@@ -918,7 +908,7 @@
   padding: 0.45rem 0.75rem;
   border: 1px solid #ccc;
   border-radius: 6px;
-  background: #f8f9fa;
+  background: var(--surface-subtle);
   cursor: pointer;
   font-size: 0.85rem;
 }
@@ -981,4 +971,3 @@
   background: #d1ecf1;
   color: #0c5460;
 }
-

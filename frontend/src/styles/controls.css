@@ -1,0 +1,127 @@
+/*
+ * Concept: Mukesh Kesharwani
+ * Contact: mukesh.kesharwani@adobe.com
+ */
+:is(input, textarea, select, [contenteditable="true"]) {
+  accent-color: var(--action-bg);
+}
+
+:is(input:not([type]), input[type="text"], input[type="search"], input[type="email"],
+    input[type="password"], input[type="url"], input[type="number"], input[type="tel"],
+    input[type="date"], input[type="datetime-local"], textarea, select, [contenteditable="true"]) {
+  background-color: var(--field-bg);
+  color: var(--field-fg);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-control);
+  padding: .625rem .75rem;
+  min-height: 2.5rem;
+  max-width: 100%;
+  font: inherit;
+
+  &:hover:not(:disabled, [readonly]) {
+    border-color: var(--text-secondary);
+  }
+
+  &[readonly] {
+    background-color: var(--surface-subtle);
+  }
+
+  &:disabled {
+    background-color: var(--disabled-bg);
+    color: var(--disabled-fg);
+    opacity: 1;
+    cursor: not-allowed;
+  }
+
+  &[aria-invalid="true"] {
+    border-color: var(--error-fg);
+    border-style: dashed;
+  }
+}
+
+/* Shared field stack: label above control. Zero specificity so screens can still adjust spacing. */
+:where(.form-group) {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+}
+
+:where(.form-group) > label {
+  gap: .5rem;
+}
+
+/* Shared button layout for icon + text; colours come from App.css / platform-settings.css. */
+:where(.btn-primary, .btn-secondary, .btn-danger) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .375rem;
+}
+
+.form-control,
+.form-group :where(input:not([type="checkbox"], [type="radio"], [type="file"], [type="hidden"]), textarea, select) {
+  width: 100%;
+}
+
+textarea {
+  resize: vertical;
+}
+
+select:not(:disabled) {
+  cursor: pointer;
+}
+
+option, optgroup {
+  background-color: var(--field-bg);
+  color: var(--field-fg);
+}
+
+option:checked {
+  background-color: var(--selection-bg);
+  color: var(--selection-fg);
+}
+
+::placeholder {
+  color: var(--field-placeholder);
+  opacity: 1;
+}
+
+::selection {
+  background-color: var(--selection-bg);
+  color: var(--selection-fg);
+}
+
+input:autofill {
+  box-shadow: inset 0 0 0 100vmax var(--field-bg);
+  -webkit-text-fill-color: var(--field-fg);
+  caret-color: var(--field-fg);
+}
+
+input:-webkit-autofill {
+  box-shadow: inset 0 0 0 100vmax var(--field-bg);
+  -webkit-text-fill-color: var(--field-fg);
+  caret-color: var(--field-fg);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.form-group label {
+  color: var(--text-primary);
+}
+
+.form-group small {
+  color: var(--text-secondary);
+}
+
+@media (forced-colors: active) {
+  input:autofill {
+    -webkit-text-fill-color: FieldText;
+  }
+
+  :focus-visible {
+    outline-color: Highlight;
+  }
+}

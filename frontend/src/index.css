@@ -16,7 +16,8 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background: linear-gradient(135deg, #ED1C24 0%, #2C2C2C 100%);
+  background: var(--surface-canvas);
+  color: var(--text-primary);
   min-height: 100vh;
 }
 
@@ -32,9 +33,9 @@ code {
   --success: #10b981;
   --warning: #f59e0b;
   --danger: #ef4444;
-  --light: #f3f4f6;
-  --dark: #1f2937;
-  --border: #e5e7eb;
+  --light: var(--surface-subtle);
+  --dark: var(--text-primary);
+  --border: var(--border-divider);
   --shadow: rgba(0, 0, 0, 0.1);
 }
 
@@ -43,7 +44,13 @@ button {
   font-family: inherit;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}
+
 input, textarea, select {
   font-family: inherit;
 }
-

@@ -48,6 +48,8 @@ From the repo root: `npm run install:all`, `npm run dev`, `npm run lint:all`. Ba
 | Document | What's inside |
 |----------|---------------|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | System architecture and design. |
+| [UI_DESIGN_SYSTEM.md](UI_DESIGN_SYSTEM.md) | Shared UI tokens, controls, and accessibility conventions. |
+| [UI_COVERAGE.md](UI_COVERAGE.md) | Screen-by-screen redesign verification and remaining gaps. |
 | [BEST_PRACTICES.md](BEST_PRACTICES.md) | Coding standards, security patterns, configuration reference, and infrastructure best practices (network/ALB tags, TLS/PKI — Part 5). |
 | [AI_INTEGRATION.md](AI_INTEGRATION.md) | AI security/architecture, models (Mistral, Gemma), Bedrock/Mistral config, token limits, troubleshooting. |
 | [DATABASE_INTEGRATION.md](DATABASE_INTEGRATION.md) | Optional PostgreSQL/RDS, export sync, `extended_data` fields. |

@@ -96,7 +96,7 @@ jobs:
 
       - name: 🧪 Deployment passive-wake and SSM transport tests
         run: |
-          node --test test_cases/scripts/operator-script-layout.test.mjs
+          node --test test_cases/scripts/operator-script-layout.test.mjs test_cases/scripts/alb-hsts.test.mjs
           bash scripts/ci/test-deploy-passive-wake.sh
           bash scripts/ci/test-deploy-ssm-transport.sh
           bash scripts/ci/test-deploy-constants-sync.sh

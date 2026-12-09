@@ -290,6 +290,9 @@ resource "aws_lb_listener" "https" {
   ssl_policy        = var.alb_ssl_policy
   certificate_arn   = local.alb_cert_arn
 
+  # Staged host-only rollout; keep deployment enforcement in scripts/lib/alb-hsts.sh in sync.
+  routing_http_response_strict_transport_security_header_value = "max-age=3600"
+
   mutual_authentication {
     mode = "off"
   }

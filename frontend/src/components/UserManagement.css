@@ -73,7 +73,7 @@
 }
 
 .add-user-form {
-  background: #f8f9fa;
+  background: var(--surface-subtle);
   padding: 1.5rem 2rem;
   border-bottom: 1px solid #e0e0e0;
   width: 100%;
@@ -82,7 +82,7 @@
 
 .add-user-form h3 {
   margin: 0 0 1rem 0;
-  color: #333;
+  color: var(--text-primary);
 }
 
 .add-user-form .form-row {
@@ -98,22 +98,6 @@
   .add-user-form .form-row {
     grid-template-columns: 1fr;
   }
-}
-
-.add-user-form input,
-.add-user-form select {
-  padding: 0.75rem;
-  border: 2px solid #e0e0e0;
-  border-radius: 6px;
-  font-size: 1rem;
-  transition: all 0.3s ease;
-}
-
-.add-user-form input:focus,
-.add-user-form select:focus {
-  outline: none;
-  border-color: #ED1C24;
-  box-shadow: 0 0 0 3px rgba(237, 28, 36, 0.1);
 }
 
 .users-list {
@@ -133,14 +117,14 @@
 }
 
 .users-table thead {
-  background: #f8f9fa;
+  background: var(--surface-subtle);
 }
 
 .users-table th {
   padding: 1rem;
   text-align: left;
   font-weight: 600;
-  color: #333;
+  color: var(--text-primary);
   border-bottom: 2px solid #e0e0e0;
   word-wrap: break-word;
   overflow-wrap: break-word;
@@ -206,7 +190,7 @@
 }
 
 .users-table tbody tr:hover {
-  background: #f8f9fa;
+  background: var(--surface-subtle);
 }
 
 .users-table tbody tr.inactive {
@@ -239,7 +223,7 @@
 
 .role-badge.role-assessor {
   background: #ffc107;
-  color: #333;
+  color: var(--text-primary);
 }
 
 /* Role dropdown select styling */
@@ -268,12 +252,6 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
-.role-select:focus {
-  outline: none;
-  border-color: #ED1C24;
-  box-shadow: 0 0 0 3px rgba(237, 28, 36, 0.1);
-}
-
 .role-select.role-platform-admin {
   background-color: #2C2C2C;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='white' d='M6 9L1 4h10z'/%3E%3C/svg%3E");
@@ -289,7 +267,7 @@
 .role-select.role-assessor {
   background-color: #ffc107;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23333' d='M6 9L1 4h10z'/%3E%3C/svg%3E");
-  color: #333;
+  color: var(--text-primary);
 }
 
 /* Dropdown arrow animation */
@@ -300,7 +278,7 @@
 /* Option styling for dropdown */
 .role-select option {
   background: var(--surface-card);
-  color: #333;
+  color: var(--text-primary);
   padding: 0.5rem;
   font-weight: 600;
 }
@@ -398,7 +376,7 @@
 
 .btn-warning {
   background: #ffc107;
-  color: #333;
+  color: var(--text-primary);
 }
 
 .btn-warning:hover {
@@ -475,4 +453,3 @@
     padding: 0.5rem;
   }
 }
-

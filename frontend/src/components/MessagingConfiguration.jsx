@@ -7,7 +7,8 @@
 import React, { useState, useEffect } from 'react';
 import axios from '../utils/safeAxios.js';
 import { useAuth } from '../contexts/AuthContext';
-import './MessagingConfiguration.css';
+import { SettingsCard, SettingsIntro, SettingsMessage, SettingsNotice, SettingsToggle } from './settings/SettingsLayout.jsx';
+import '../styles/platform-settings.css';
 
 const MASK = '********';
 
@@ -162,42 +163,31 @@ function MessagingConfiguration({ embedded = false }) {
   };
 
   if (loading) {
-    return <div style={{ padding: '2rem', textAlign: 'center' }}>Loading Slack messaging configuration...</div>;
+    return (
+      <div className="settings-view">
+        <div className="settings-loading" role="status">Loading Slack messaging configuration...</div>
+      </div>
+    );
   }
 
   const canEdit = canManageUsers();
 
   return (
-    <div className={`messaging-config-container ${embedded ? 'embedded' : ''}`} style={{ display: 'block', visibility: 'visible', opacity: 1 }}>
-      {!embedded && (
-        <div className="messaging-config-header">
-          <h2>💬 Slack Notifications</h2>
-          <p className="section-description">
-            Configure Slack to automatically send user credentials when new users are created. Use <strong>Test</strong> with the values in this form (nothing is saved until you click Save Configuration).
-          </p>
-        </div>
-      )}
+    <div className="settings-view messaging-config-container">
+      <SettingsIntro title="💬 Slack Notifications">
+        <p>
+          Configure Slack to automatically send user credentials when new users are created. Use <strong>Test</strong> with the values in this form (nothing is saved until you click Save Configuration).
+        </p>
+        {!canEdit && (
+          <SettingsNotice variant="warning">
+            ⚠️ Read-only mode: You do not have permission to edit messaging configuration
+          </SettingsNotice>
+        )}
+      </SettingsIntro>
 
-      {embedded && (
-        <div className="messaging-config-header" style={{ padding: '1rem 1.5rem', borderBottom: '1px solid #e0e0e0', marginBottom: '1.5rem' }}>
-          <h3 style={{ margin: '0 0 0.5rem 0', color: '#1976d2' }}>💬 Slack Notifications</h3>
-          <p className="section-description" style={{ margin: 0, fontSize: '0.9rem' }}>
-            Configure Slack to automatically send user credentials when new users are created. Use <strong>Test</strong> with the values in this form (nothing is saved until you click Save Configuration).
-          </p>
-        </div>
-      )}
-
-      {!canEdit && (
-        <div className="read-only-banner">
-          ⚠️ Read-only mode: You do not have permission to edit messaging configuration
-        </div>
-      )}
-
-      {message && (
-        <div className={`message ${message.includes('✅') ? 'success' : message.includes('⚠️') ? 'warning' : 'error'}`}>
-          {message}
-        </div>
-      )}
+      <SettingsMessage variant={message.includes('✅') ? 'success' : message.includes('⚠️') ? 'warning' : 'error'}>
+        {message}
+      </SettingsMessage>
 
       {verificationStatus && (
         <div className={`verification-status ${verificationStatus.verified ? 'verified' : 'warning'}`}>
@@ -232,45 +222,42 @@ function MessagingConfiguration({ embedded = false }) {
         </div>
       )}
 
-      <div className="config-group">
-        <div className="form-group">
-          <label>
-            <input
-              type="checkbox"
-              checked={messagingConfig.enabled}
-              onChange={(e) => setMessagingConfig({
-                ...messagingConfig,
-                enabled: e.target.checked,
-              })}
-              disabled={!canEdit}
-            />
-            Enable Slack messaging (send credentials when users are created)
-          </label>
-        </div>
-      </div>
+      <SettingsCard
+        icon="📨"
+        title="Credential notifications"
+        actions={<SettingsToggle
+          id="messaging-enabled"
+          ariaLabel="Enable Slack messaging"
+          checked={!!messagingConfig.enabled}
+          onChange={(e) => setMessagingConfig({
+            ...messagingConfig,
+            enabled: e.target.checked,
+          })}
+          disabled={!canEdit}
+        />}
+      >
+        <p>Send credentials through Slack when users are created.</p>
+      </SettingsCard>
 
       {messagingConfig.enabled && (
-        <div className="config-group">
-          <h3>💬 Slack Configuration</h3>
-
-          <div className="form-group">
-            <label>
-              <input
-                type="checkbox"
-                checked={messagingConfig.slack.enabled}
-                onChange={(e) => setMessagingConfig({
-                  ...messagingConfig,
-                  slack: {
-                    ...messagingConfig.slack,
-                    enabled: e.target.checked,
-                  },
-                })}
-                disabled={!canEdit}
-              />
-              Enable Slack Notifications
-            </label>
-          </div>
-
+        <SettingsCard
+          icon="💬"
+          title="Slack Configuration"
+          headingLevel={3}
+          actions={<SettingsToggle
+            id="slack-enabled"
+            ariaLabel="Enable Slack Notifications"
+            checked={!!messagingConfig.slack.enabled}
+            onChange={(e) => setMessagingConfig({
+              ...messagingConfig,
+              slack: {
+                ...messagingConfig.slack,
+                enabled: e.target.checked,
+              },
+            })}
+            disabled={!canEdit}
+          />}
+        >
           {(messagingConfig.slack.enabled || canEdit) && (
             <>
               <div className="form-group">
@@ -315,25 +302,27 @@ function MessagingConfiguration({ embedded = false }) {
               </div>
 
               {canEdit && (
-                <button
-                  type="button"
-                  className="btn-test"
-                  onClick={handleTestSlack}
-                  disabled={saving || testing}
-                >
-                  {testing ? '⏳ Testing…' : '🧪 Test Slack Configuration'}
-                </button>
+                <div className="form-actions">
+                  <button
+                    type="button"
+                    className="btn-test"
+                    onClick={handleTestSlack}
+                    disabled={saving || testing}
+                  >
+                    {testing ? '⏳ Testing…' : '🧪 Test Slack Configuration'}
+                  </button>
+                </div>
               )}
             </>
           )}
-        </div>
+        </SettingsCard>
       )}
 
       {canEdit && (
-        <div className="config-actions">
+        <div className="settings-actions">
           <button
             type="button"
-            className="btn-primary"
+            className="btn-primary btn-large"
             onClick={handleSave}
             disabled={saving || testing}
           >

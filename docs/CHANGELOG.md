@@ -2,6 +2,10 @@
 
 # Changelog
 
+## [2.2.0] - 2026-12-09
+
+### Changed
+- UI Improvemnts code refactor
 ## [2.1.6] - 2026-12-09
 
 ### Changed

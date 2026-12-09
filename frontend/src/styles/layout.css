@@ -31,11 +31,9 @@
   /* Auto-fit grid cell floor (tiles reflow their column count to the monitor) */
   --tile-min: clamp(160px, 18vw, 240px);
 
-  /* Surfaces — all OPAQUE so nothing bleeds through the page's red gradient.
-     Change these once to re-theme every card / panel / info box in the app. */
-  --surface-card: #ffffff;                                /* standard opaque card            */
-  --surface-card-translucent: rgba(255, 255, 255, 0.95);  /* blurred headers / floating cards */
-  --surface-info: #eff6ff;                                /* info / note panels (light blue) */
+  --surface-card: var(--surface-panel);
+  --surface-card-translucent: var(--surface-panel);
+  --surface-info: var(--info-bg);
 }
 
 /* Full-width data container: fills the viewport (minus a responsive gutter),

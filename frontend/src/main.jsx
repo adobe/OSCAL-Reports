@@ -8,7 +8,9 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
 import './styles/layout.css'
+import './styles/tokens.css'
 import './index.css'
+import './styles/controls.css'
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 const isLocalGuardianDemo = import.meta.env.DEV &&

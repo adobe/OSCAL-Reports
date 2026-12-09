@@ -681,7 +681,7 @@ function MultiReportComparison({ onBack, onShowSettings }) {
                   <div className="mrc-url-actions">
                     <button
                       type="button"
-                      className="btn-verify"
+                      className="btn btn-secondary btn-verify"
                       onClick={() => handleVerifySlotUrl(reportKey)}
                       disabled={isVerifying || !(slotUrls[reportKey] || '').trim()}
                     >
