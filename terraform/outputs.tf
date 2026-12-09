@@ -229,7 +229,7 @@ output "oscal_resolved_ami_id" {
 
 output "oscal_resolved_ami_name" {
   description = "AMI name for oscal_resolved_ami_id when available from Image Factory lookup"
-  value       = coalesce(
+  value = coalesce(
     try(local.image_factory_ami_name, null),
     try(data.aws_ami.oscal_resolved[0].name, null),
   )

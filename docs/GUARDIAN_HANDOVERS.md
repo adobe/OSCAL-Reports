@@ -16,6 +16,23 @@ Related: [GUARDIAN_ASSESSMENTS.md](GUARDIAN_ASSESSMENTS.md) (consumer guide), [G
 
 <!-- Add new entries directly below this line, above older ones. -->
 
+## 2026-12-10: Terraform formatting and CI format gate
+
+**Classification (VERIFIED):** none. From OSCAL Reports assistant, state
+`uncommitted`, to the Guardian coding assistant.
+
+VERIFIED: `terraform fmt` applied whitespace-only changes to five root Terraform
+files (`git diff -w` is empty); `terraform validate` succeeds. Shell Script
+Validation now runs `terraform fmt -check -recursive` when `.tf` or `.tfvars`
+files change. No resource, Guardian endpoint, token, group or `OSCAL_GUARDIAN_*`
+change. Guardian action requested: none.
+
+VERIFIED: `verify-guardian-integration.sh` with the previously approved local SSP
+returned PASS: Guardian/auth 121 passed; mocked Okta/Authentik 42 passed, one
+skipped; Okta-shaped and Authentik-shaped test-only harness passed; mocked
+Guardian browser 23 passed; build, whitespace and login smoke passed; report
+checksum unchanged. Real Okta/Authentik sign-in: not done.
+
 ## 2026-12-09: EC2 cron job renamed to oscal-scheduled-maintenance
 
 **Classification (VERIFIED):** none. From OSCAL Reports assistant, state

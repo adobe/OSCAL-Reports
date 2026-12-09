@@ -4,12 +4,12 @@
 # Active-passive standby: SSM traffic-mode state, idle shutdown, and primary-unhealthy failover.
 
 locals {
-  oscal_standby_enabled = var.oscal_traffic_mode == "active_passive" && var.oscal_standby_automation_enabled
+  oscal_standby_enabled         = var.oscal_traffic_mode == "active_passive" && var.oscal_standby_automation_enabled
   oscal_traffic_mode_param_name = "/${var.project_name}/oscal/traffic-mode"
-  oscal_passive_asg_name = var.oscal_passive_role == "green" ? aws_autoscaling_group.oscal_green.name : aws_autoscaling_group.oscal_blue.name
-  oscal_active_tg_arn    = var.oscal_active_role == "blue" ? aws_lb_target_group.blue.arn : aws_lb_target_group.green.arn
-  oscal_passive_tg_arn   = var.oscal_passive_role == "blue" ? aws_lb_target_group.blue.arn : aws_lb_target_group.green.arn
-  oscal_idle_periods     = max(1, var.oscal_passive_idle_shutdown_hours * 4)
+  oscal_passive_asg_name        = var.oscal_passive_role == "green" ? aws_autoscaling_group.oscal_green.name : aws_autoscaling_group.oscal_blue.name
+  oscal_active_tg_arn           = var.oscal_active_role == "blue" ? aws_lb_target_group.blue.arn : aws_lb_target_group.green.arn
+  oscal_passive_tg_arn          = var.oscal_passive_role == "blue" ? aws_lb_target_group.blue.arn : aws_lb_target_group.green.arn
+  oscal_idle_periods            = max(1, var.oscal_passive_idle_shutdown_hours * 4)
 }
 
 resource "aws_ssm_parameter" "oscal_traffic_mode" {
@@ -100,25 +100,25 @@ resource "aws_iam_role_policy" "oscal_standby_lambda" {
 resource "aws_lambda_function" "oscal_standby" {
   count = local.oscal_standby_enabled ? 1 : 0
 
-  function_name = "${var.project_name}-oscal-standby"
-  role          = aws_iam_role.oscal_standby_lambda[0].arn
-  handler       = "oscal_standby_handler.handler"
-  runtime       = "python3.12"
-  timeout       = 120
-  filename      = data.archive_file.oscal_standby_lambda[0].output_path
+  function_name    = "${var.project_name}-oscal-standby"
+  role             = aws_iam_role.oscal_standby_lambda[0].arn
+  handler          = "oscal_standby_handler.handler"
+  runtime          = "python3.12"
+  timeout          = 120
+  filename         = data.archive_file.oscal_standby_lambda[0].output_path
   source_code_hash = data.archive_file.oscal_standby_lambda[0].output_base64sha256
 
   environment {
     variables = {
-      TRAFFIC_MODE_PARAM  = local.oscal_traffic_mode_param_name
-      PASSIVE_ASG_NAME    = local.oscal_passive_asg_name
-      ACTIVE_TG_ARN       = local.oscal_active_tg_arn
-      PASSIVE_TG_ARN      = local.oscal_passive_tg_arn
-      GREEN_TG_ARN        = aws_lb_target_group.green.arn
-      BLUE_TG_ARN         = aws_lb_target_group.blue.arn
-      ACTIVE_ROLE         = var.oscal_active_role
-      STICKINESS_SECONDS  = tostring(local.alb_stickiness_duration)
-      LISTENER_ARN        = local.alb_use_https ? aws_lb_listener.https[0].arn : aws_lb_listener.http_forward[0].arn
+      TRAFFIC_MODE_PARAM = local.oscal_traffic_mode_param_name
+      PASSIVE_ASG_NAME   = local.oscal_passive_asg_name
+      ACTIVE_TG_ARN      = local.oscal_active_tg_arn
+      PASSIVE_TG_ARN     = local.oscal_passive_tg_arn
+      GREEN_TG_ARN       = aws_lb_target_group.green.arn
+      BLUE_TG_ARN        = aws_lb_target_group.blue.arn
+      ACTIVE_ROLE        = var.oscal_active_role
+      STICKINESS_SECONDS = tostring(local.alb_stickiness_duration)
+      LISTENER_ARN       = local.alb_use_https ? aws_lb_listener.https[0].arn : aws_lb_listener.http_forward[0].arn
     }
   }
 

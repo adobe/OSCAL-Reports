@@ -47,7 +47,7 @@ locals {
     rds_address       = aws_db_instance.oscal[0].address
     rds_port          = tostring(aws_db_instance.oscal[0].port)
     db_name           = var.rds_database_name
-    admin_username   = var.rds_admin_username
+    admin_username    = var.rds_admin_username
     iam_db_username   = var.rds_iam_app_username
     master_secret_arn = aws_db_instance.oscal[0].master_user_secret[0].secret_arn
   }) : ""

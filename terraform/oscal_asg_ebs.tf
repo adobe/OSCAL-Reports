@@ -9,7 +9,7 @@
 # See docs/DEPLOYMENT_AND_OPERATIONS.md#aws-terraform-for-oscal-ai-via-bedrock.
 
 locals {
-  oscal_active_passive = var.oscal_traffic_mode == "active_passive"
+  oscal_active_passive   = var.oscal_traffic_mode == "active_passive"
   oscal_passive_is_green = local.oscal_active_passive && var.oscal_passive_role == "green"
   oscal_passive_is_blue  = local.oscal_active_passive && var.oscal_passive_role == "blue"
 

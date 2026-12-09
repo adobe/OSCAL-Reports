@@ -1,4 +1,4 @@
-# Shell validation for adobe/OSCAL-Reports (ShellCheck, hooks, pass-sync tests).
+# Shell validation for adobe/OSCAL-Reports (ShellCheck, hooks, Terraform fmt, pass-sync tests).
 #
 # Consolidated: one job runs ShellCheck + hooks + best-practices + syntax (single checkout);
 # oscal-scheduled-maintenance tests stay parallel on a second runner.
@@ -14,6 +14,8 @@ on:
       - '**.sh'
       - '.github/workflows/**.yml'
       - '.githooks/**'
+      - '**.tf'
+      - '**.tfvars'
   push:
     branches:
       - Main
@@ -21,6 +23,8 @@ on:
       - '**.sh'
       - '.github/workflows/**.yml'
       - '.githooks/**'
+      - '**.tf'
+      - '**.tfvars'
 
 concurrency:
   group: shell-validation-${{ github.ref }}
@@ -93,6 +97,15 @@ jobs:
             [ -n "$script" ] || continue
             bash -n "$script"
           done < shell_scripts.txt
+
+      - name: 🧱 Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.14.5"
+          terraform_wrapper: false
+
+      - name: 🔍 Terraform format
+        run: terraform fmt -check -recursive -diff terraform
 
       - name: 🧪 Deployment passive-wake and SSM transport tests
         run: |
