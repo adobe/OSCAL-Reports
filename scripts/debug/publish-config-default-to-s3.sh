@@ -21,7 +21,7 @@ set -euo pipefail
 
 CONFIG_PATH="${CONFIG_PATH:-/opt/oscal/data/config.json}"
 USERS_PATH="${USERS_PATH:-/opt/oscal/data/users.json}"
-ENV_FILE="${ENV_FILE:-/opt/oscal/scripts/ec2_automation.env}"
+ENV_FILE="${ENV_FILE:-/opt/oscal/scripts/oscal-scheduled-maintenance.env}"
 S3_BUCKET="${S3_BUCKET:-}"
 VIA_GREEN=0
 DRY_RUN=0

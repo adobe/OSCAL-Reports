@@ -1,7 +1,7 @@
 # Shell validation for adobe/OSCAL-Reports (ShellCheck, hooks, pass-sync tests).
 #
 # Consolidated: one job runs ShellCheck + hooks + best-practices + syntax (single checkout);
-# ec2_automation tests stay parallel on a second runner.
+# oscal-scheduled-maintenance tests stay parallel on a second runner.
 # Concept: Mukesh Kesharwani
 # Contact: mukesh.kesharwani@adobe.com
 name: Shell Script Validation
@@ -103,7 +103,7 @@ jobs:
           bash scripts/ci/test-deploy-maintenance-readiness.sh
 
   ec2-automation-pass-sync-tests:
-    name: ec2_automation Pass / Secrets Manager sync tests
+    name: oscal-scheduled-maintenance Pass / Secrets Manager sync tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     if: github.repository == 'adobe/OSCAL-Reports'
@@ -129,7 +129,7 @@ jobs:
         run: |
           echo "## 🐚 Shell Script Validation Summary" >> $GITHUB_STEP_SUMMARY
           echo "- Shell gates (ShellCheck + hooks + practices + syntax): ${{ needs.shell-gates.result }}" >> $GITHUB_STEP_SUMMARY
-          echo "- ec2_automation Pass/Secrets sync tests: ${{ needs.ec2-automation-pass-sync-tests.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "- oscal-scheduled-maintenance Pass/Secrets sync tests: ${{ needs.ec2-automation-pass-sync-tests.result }}" >> $GITHUB_STEP_SUMMARY
           if [ "${{ needs.shell-gates.result }}" != "success" ]; then
             echo "❌ **Shell gates failed.**" >> $GITHUB_STEP_SUMMARY
           else

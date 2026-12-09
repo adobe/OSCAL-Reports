@@ -322,7 +322,7 @@ output "rds_private_subnet_cidrs" {
 }
 
 output "oscal_pass_secrets_sync_secret_arn" {
-  description = "Secrets Manager ARN for Pass vault bundle sync (ec2_automation). Null when oscal_pass_secrets_sync_enabled is false."
+  description = "Secrets Manager ARN for Pass vault bundle sync (oscal-scheduled-maintenance). Null when oscal_pass_secrets_sync_enabled is false."
   value       = var.oscal_pass_secrets_sync_enabled ? aws_secretsmanager_secret.oscal_pass_sync[0].arn : null
 }
 

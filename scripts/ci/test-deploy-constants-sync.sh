@@ -40,7 +40,7 @@ remote_sync = re.search(
     r'aws s3 sync "s3://\$\{BUCKET\}/installer/".*?2>&1', deploy_script, re.S
 ).group(0)
 remote_filters = re.findall(r"--(exclude|include) '([^']+)'", remote_sync)
-automation_script = (root / "scripts/ec2_automation.sh").read_text()
+automation_script = (root / "scripts/oscal-scheduled-maintenance.sh").read_text()
 automation_excludes = shlex.split(re.search(
     r"INSTALLER_S3_EXCLUDES=\((.*?)\n\)", automation_script, re.S
 ).group(1))

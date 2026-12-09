@@ -43,7 +43,7 @@ this directory tree are tools or shared helpers; automated tests live under
 | --- | --- |
 | [`deploy-to-ec2.sh`](deploy-to-ec2.sh) | Full deploy to Green/Blue: `--update-s3` publishes the repo (including `config/constants/` and `config/catalogues/`); the deploy then syncs the snapshot, builds/restarts through SSM Run Command, and checks readiness. `--both` is passive-first and wakes a stopped passive ASG. |
 | [`ssh-ec2.sh`](ssh-ec2.sh) | Interactive SSM shell to Green/Blue using current ASG membership. No SSH key or port 22; `list` shows online targets and `green svc` / `blue svc` opens a service-user shell. Not used by automated deployment. |
-| [`ec2_automation.sh`](ec2_automation.sh) | On-instance cron: backup config/users to S3; optional installer sync + build + restart. |
+| [`oscal-scheduled-maintenance.sh`](oscal-scheduled-maintenance.sh) | On-instance cron: backup config/users to S3; optional installer sync + build + restart. |
 | [`oscal-staggered-ami-refresh.sh`](oscal-staggered-ami-refresh.sh) | Staggered ASG AMI refresh with health gating between roles. |
 | [`check-ami-drift.sh`](check-ami-drift.sh) | Report AMI drift between launch templates and the latest published image. |
 | [`oscal-standby.sh`](oscal-standby.sh) | Toggle standby/traffic mode for an instance. |

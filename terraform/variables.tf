@@ -535,7 +535,7 @@ variable "rds_additional_ingress_ipv4_cidr_blocks" {
   }
 }
 
-# Pass vault ↔ Secrets Manager (ec2_automation); single bundle secret + instance IAM
+# Pass vault ↔ Secrets Manager (oscal-scheduled-maintenance); single bundle secret + instance IAM
 variable "oscal_pass_secrets_sync_enabled" {
   description = "When true, create aws_secretsmanager_secret for OSCAL Pass sync and grant EC2 instance role Get/Put/Describe on it. Set false to skip secret creation (e.g. account not ready)."
   type        = bool

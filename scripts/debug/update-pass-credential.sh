@@ -9,7 +9,7 @@
 # Credentials are read from stdin (paste then Ctrl+D); they are not written to disk.
 #
 # This script does NOT read AWS Secrets Manager. On EC2, SM → pass sync is handled
-# by ec2_automation (pass_secrets_sync_run via cron).
+# by oscal-scheduled-maintenance (pass_secrets_sync_run via cron).
 #
 # Usage:
 #   ./scripts/debug/update-pass-credential.sh

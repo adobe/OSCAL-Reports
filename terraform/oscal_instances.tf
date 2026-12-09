@@ -54,7 +54,7 @@ locals {
 }
 
 # User data: either Docker/podman (run_oscal_via_docker = true) or direct run with local EBS data (default). RHEL only.
-# Direct run: Node 24, config/users on EBS at /opt/oscal/data; ec2_automation backs up to S3 every 10 min (no S3 mount).
+# Direct run: Node 24, config/users on EBS at /opt/oscal/data; oscal-scheduled-maintenance backs up to S3 every 10 min (no S3 mount).
 locals {
   # --- Docker/podman user_data (when run_oscal_via_docker = true) ---
   oscal_user_data_green_docker = <<-EOT

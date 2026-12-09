@@ -4,7 +4,7 @@
 # Licensed under the MIT License. See LICENSE file for details.
 
 # shellcheck shell=bash
-# Pass vault ↔ AWS Secrets Manager sync (single bundle entry). Sourced by ec2_automation.sh after otel_log is defined.
+# Pass vault ↔ AWS Secrets Manager sync (single bundle entry). Sourced by oscal-scheduled-maintenance.sh after otel_log is defined.
 # Test hook: PASS_SYNC_TEST_EPOCH overrides wall clock for min-interval and merge timestamps (integer seconds).
 
 # shellcheck source=./pass-bundle-common.sh disable=SC1091

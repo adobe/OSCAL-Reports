@@ -56,7 +56,7 @@ resource "aws_s3_object" "folder_users" {
   etag         = md5("")
 }
 
-# Per-instance config prefixes: ec2_automation backs up config/users to config/green and config/blue
+# Per-instance config prefixes: oscal-scheduled-maintenance backs up config/users to config/green and config/blue
 resource "aws_s3_object" "folder_config_green" {
   bucket       = aws_s3_bucket.logs.id
   key          = "config/green/"
@@ -91,4 +91,4 @@ resource "aws_s3_object" "folder_installer" {
   etag         = md5("")
 }
 
-# On destroy: if the bucket is not empty, Terraform may fail with BucketNotEmpty. Empty the bucket in the AWS console (or use aws s3 rm) then run destroy again. Config/users/logs are backed up to S3 every 10 min by ec2_automation on the instances.
+# On destroy: if the bucket is not empty, Terraform may fail with BucketNotEmpty. Empty the bucket in the AWS console (or use aws s3 rm) then run destroy again. Config/users/logs are backed up to S3 every 10 min by oscal-scheduled-maintenance on the instances.

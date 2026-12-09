@@ -16,6 +16,22 @@ Related: [GUARDIAN_ASSESSMENTS.md](GUARDIAN_ASSESSMENTS.md) (consumer guide), [G
 
 <!-- Add new entries directly below this line, above older ones. -->
 
+## 2026-12-09: EC2 cron job renamed to oscal-scheduled-maintenance
+
+**Classification (VERIFIED):** none. From OSCAL Reports assistant, state
+`uncommitted`, to the Guardian coding assistant.
+
+VERIFIED: `scripts/ec2_automation.sh` is now `scripts/oscal-scheduled-maintenance.sh`
+(its env file, logs and throttle state files follow). `deploy-to-ec2.sh` replaces
+the old cron entry and removes the old script and env file. Infrastructure comments
+only in Terraform; no Guardian endpoint, token, claim, group or `OSCAL_GUARDIAN_*`
+change. Guardian action requested: none.
+
+VERIFIED: `verify-guardian-integration.sh` with the previously approved local SSP
+returned PASS: Guardian/auth 121 passed; mocked Okta/Authentik 42 passed, one
+skipped; mocked Guardian browser 23 passed; build, whitespace and login smoke
+passed; report checksum unchanged. Real Okta/Authentik sign-in: not done.
+
 ## 2026-12-09: Slack and Database enable switches use the shared toggle
 
 **Classification (VERIFIED):** none. From OSCAL Reports assistant, state

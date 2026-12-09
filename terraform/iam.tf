@@ -23,7 +23,7 @@ resource "aws_iam_role" "oscal_instance" {
   })
 }
 
-# OSCAL instance: S3 read/write for config, users, and logs (ec2_automation backup to config/green|blue, logs/green|blue);
+# OSCAL instance: S3 read/write for config, users, and logs (oscal-scheduled-maintenance backup to config/green|blue, logs/green|blue);
 # read-only on installer/* (deploy-to-ec2.sh S3-first app sync; instances must not Put/Delete golden installer objects).
 resource "aws_iam_role_policy" "oscal_s3_config" {
   name_prefix = "${var.project_name}-oscal-"

@@ -6,6 +6,7 @@
 
 ### Changed
 - UI Improvemnts code refactor
+- Rename the EC2 cron job `scripts/ec2_automation.sh` to `scripts/oscal-scheduled-maintenance.sh` (env, logs and state files follow). The next deploy replaces the old cron entry and removes the old script and env file on each instance.
 ## [2.1.6] - 2026-12-09
 
 ### Changed
