@@ -2,6 +2,10 @@
 
 # Changelog
 
+## [2.2.1] - 2026-12-10
+
+### Changed
+- UI Improvemnts for testing evidence sections
 ## [2.2.0] - 2026-12-09
 
 ### Changed

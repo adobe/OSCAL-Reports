@@ -8,7 +8,7 @@
   background: var(--surface-card);
   border: 2px solid var(--border);
   border-radius: 8px;
-  transition: all 0.2s;
+  transition: border-color 0.2s, box-shadow 0.2s;
   width: 100%;
   box-sizing: border-box;
 }

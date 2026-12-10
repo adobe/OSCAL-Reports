@@ -7,9 +7,10 @@
 import React, { useState } from 'react';
 import ControlItemCCM from './ControlItemCCM';
 import { STATUS_LABELS } from '../constants/controlStatus.js';
+import { isGuardianControl } from '../services/guardianControlData.js';
 import './ControlsList.css';
 
-function ControlsList({ controls, onControlUpdate, organizationName = 'Organization', databaseIntegrationEnabled = false, adobeTeamOptions = [] }) {
+function ControlsList({ controls, onControlUpdate, organizationName = 'Organization', databaseIntegrationEnabled = false, adobeTeamOptions = [], oscalBackMatterResources }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterGroup, setFilterGroup] = useState('all');
   const [filterStatus, setFilterStatus] = useState('all');
@@ -70,9 +71,15 @@ function ControlsList({ controls, onControlUpdate, organizationName = 'Organizat
   // Bulk actions
   const handleBulkStatusChange = (status) => {
     const label = STATUS_LABELS[status] || status;
-    
-    if (window.confirm(`Set status to "${label}" for all filtered controls?`)) {
-      filteredControls.forEach(control => {
+    const editable = filteredControls.filter(control => !isGuardianControl(control));
+    const skipped = editable.length !== filteredControls.length
+      ? ' Guardian controls require an individual override in Testing & Evidence.' : '';
+    if (!editable.length && skipped) {
+      window.alert(skipped.trim());
+      return;
+    }
+    if (window.confirm(`Set status to "${label}" for ${editable.length} filtered controls?${skipped}`)) {
+      editable.forEach(control => {
         onControlUpdate(control.id, 'status', status);
       });
     }
@@ -303,6 +310,7 @@ function ControlsList({ controls, onControlUpdate, organizationName = 'Organizat
               allControls={controls}
               databaseIntegrationEnabled={databaseIntegrationEnabled}
               adobeTeamOptions={adobeTeamOptions}
+              oscalBackMatterResources={oscalBackMatterResources}
             />
           ))
         )}
@@ -312,4 +320,3 @@ function ControlsList({ controls, onControlUpdate, organizationName = 'Organizat
 }
 
 export default ControlsList;
-

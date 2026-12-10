@@ -3,7 +3,6 @@
  * Contact: mukesh.kesharwani@adobe.com
  */
 .guardian-assessment {
-  max-width: 1100px;
   margin: 2rem auto;
   padding: 1.5rem;
   color: var(--text-primary);
@@ -24,7 +23,7 @@
   overflow: auto;
 }
 .guardian-assessment article {
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-control);
   padding: 1rem;
   margin-block: 0.75rem;
 }
@@ -34,11 +33,11 @@
 }
 
 .guardian-privileged-warning {
-  border: 2px solid #b45309;
-  background: #fffbeb;
-  color: #78350f;
+  border: 2px solid var(--warning-fg);
+  background: var(--warning-bg);
+  color: var(--warning-fg);
   padding: 0.75rem 1rem;
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   margin: 0.75rem 0;
 }
 
@@ -52,7 +51,6 @@
   display: flex;
   justify-content: flex-end;
   margin: 0 auto 0.5rem;
-  max-width: 1100px;
 }
 
 /* One blank line after the "selectors stay disabled" note. */

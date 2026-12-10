@@ -11,6 +11,7 @@ import './styles/layout.css'
 import './styles/tokens.css'
 import './index.css'
 import './styles/controls.css'
+import './styles/buttons.css'
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 const isLocalGuardianDemo = import.meta.env.DEV &&

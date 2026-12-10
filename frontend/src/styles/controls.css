@@ -50,7 +50,7 @@
   gap: .5rem;
 }
 
-/* Shared button layout for icon + text; colours come from App.css / platform-settings.css. */
+/* Shared icon + text layout; visuals and states are defined in buttons.css. */
 :where(.btn-primary, .btn-secondary, .btn-danger) {
   display: inline-flex;
   align-items: center;

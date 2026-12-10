@@ -12,11 +12,12 @@ export { complianceReportFileName };
 const DEFAULT_GENERATE_TIMEOUT_MS = 300000;
 
 /**
- * @param {object} sspJson
+ * @param {object | Blob} sspJson
  * @param {string} filename
  */
 export function downloadJsonFile(sspJson, filename) {
-  const blob = new Blob([JSON.stringify(sspJson, null, 2)], { type: 'application/json' });
+  const blob = sspJson instanceof window.Blob ? sspJson
+    : new window.Blob([JSON.stringify(sspJson, null, 2)], { type: 'application/json' });
   const url = window.URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -64,11 +65,12 @@ export async function prepareSspExportFromBaseline(existingSSP, controlEdits = {
  * @param {object} [axiosConfig]
  * @returns {Promise<object>} generated SSP JSON
  */
-export async function exportSspJsonDownload({ metadata, controls, systemInfo, validationOptions = {} }, axiosConfig = {}) {
+export async function exportSspJsonDownload({ metadata, controls, systemInfo, oscalBackMatterResources, validationOptions = {} }, axiosConfig = {}) {
   const ssp = await postGenerateSsp({
     metadata,
     controls,
     systemInfo,
+    oscalBackMatterResources,
     validationOptions,
   }, axiosConfig);
   const filename = complianceReportFileName(systemInfo?.systemName, 'json');
@@ -88,9 +90,7 @@ export async function exportBaselineSspWithEdits(
 ) {
   const prepared = await prepareSspExportFromBaseline(existingSSP, controlEdits, axiosConfig);
   return exportSspJsonDownload({
-    metadata: prepared.metadata,
-    controls: prepared.controls,
-    systemInfo: prepared.systemInfo,
+    ...prepared,
     validationOptions,
   }, axiosConfig);
 }
@@ -107,9 +107,7 @@ export async function buildSspFromBaselineWithEdits(
 ) {
   const prepared = await prepareSspExportFromBaseline(existingSSP, controlEdits, axiosConfig);
   return postGenerateSsp({
-    metadata: prepared.metadata,
-    controls: prepared.controls,
-    systemInfo: prepared.systemInfo,
+    ...prepared,
     validationOptions,
   }, axiosConfig);
 }

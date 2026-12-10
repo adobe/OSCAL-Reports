@@ -73,10 +73,12 @@ function App() {
   const [showGuardian, setShowGuardian] = useState(false);
   const [guardianPromptSSP, setGuardianPromptSSP] = useState(null);
   const [guardianFileName, setGuardianFileName] = useState('');
+  const [guardianSourceFile, setGuardianSourceFile] = useState(null);
   const [guardianLoadFlow, setGuardianLoadFlow] = useState(false);
 
   // New states for revised workflow
   const [existingSSP, setExistingSSP] = useState(null);
+  const [oscalBackMatterResources, setOscalBackMatterResources] = useState([]);
   const [existingCatalogUrl, setExistingCatalogUrl] = useState(null);
   const [isStartingFresh, setIsStartingFresh] = useState(false);
 
@@ -192,6 +194,7 @@ function App() {
         catalogueUrl,
         catalogue,
         controls,
+        oscalBackMatterResources,
         systemInfo
       };
       const success = saveSSPData(dataToSave);
@@ -199,7 +202,7 @@ function App() {
         setLastSaveTime(new Date());
       }
     }
-  }, [autoSaveEnabled, step, catalogueUrl, catalogue, controls, systemInfo]);
+  }, [autoSaveEnabled, step, catalogueUrl, catalogue, controls, oscalBackMatterResources, systemInfo]);
 
   // Auto-save on control updates (debounced)
   useEffect(() => {
@@ -233,6 +236,7 @@ function App() {
       }
       
       setExistingSSP(sspData);
+      setOscalBackMatterResources(sspData?.['system-security-plan']?.['back-matter']?.resources || []);
       setExistingCatalogUrl(response.data.catalogUrl);
       setIsStartingFresh(false);
       console.log('✅ State set: existingCatalogUrl =', response.data.catalogUrl, ', isStartingFresh = false');
@@ -257,6 +261,7 @@ function App() {
     console.log('🔵 handleStartFresh called');
     setIsStartingFresh(true);
     setExistingSSP(null);
+    setOscalBackMatterResources([]);
     setExistingCatalogUrl(null);
     setComparisonStats(null);
     console.log('✅ Moving to step 1.5 (CatalogueInput) for fresh start');
@@ -510,6 +515,7 @@ function App() {
       await exportSspJsonDownload({
         metadata: catalogue?.catalog?.metadata || catalogue?.metadata,
         controls,
+        oscalBackMatterResources,
         systemInfo: {
           ...systemInfo,
           catalogueUrl,
@@ -618,6 +624,7 @@ function App() {
       setCatalogueUrl('');
       setCatalogue(null);
       setControls([]);
+      setOscalBackMatterResources([]);
       setError('');
     }
   };
@@ -629,6 +636,7 @@ function App() {
       setCatalogueUrl(savedData.catalogueUrl || '');
       setCatalogue(savedData.catalogue || null);
       setControls(sanitizeDateFields(savedData.controls || []));
+      setOscalBackMatterResources(savedData.oscalBackMatterResources || []);
       setSystemInfo(savedData.systemInfo || systemInfo);
       setShowLoadPrompt(false);
       setLastSaveTime(new Date(savedData.lastModified));
@@ -640,6 +648,7 @@ function App() {
     setCatalogueUrl('');
     setCatalogue(null);
     setControls([]);
+    setOscalBackMatterResources([]);
     setSystemInfo({
       title: 'System Security Plan',
       systemName: '',
@@ -723,6 +732,7 @@ function App() {
       setGuardianLoadFlow(false);
       setExistingSSP(null);
       setGuardianFileName('');
+      setGuardianSourceFile(null);
       setStep(1);
     };
     return (
@@ -739,7 +749,8 @@ function App() {
           <nav className="guardian-page-nav" aria-label="Guardian page navigation">
             <button type="button" className="btn btn-secondary" onClick={startOver}>Start Over</button>
           </nav>
-          <GuardianAssessment initialReport={existingSSP} initialFileName={guardianFileName} onAdopt={resume}
+          <GuardianAssessment initialReport={existingSSP} initialFileName={guardianFileName}
+            initialSourceFile={guardianSourceFile} onAdopt={resume}
             onBack={() => resume(existingSSP)} adoptLabel="Continue with saved Guardian revision"
             backLabel="Skip Guardian and continue loading report" />
         </main>
@@ -895,7 +906,11 @@ function App() {
         {/* Step 1: Initial Choice - Load existing or start fresh */}
         {step === 1 && (
           <InitialChoice
-            onLoadExisting={(ssp, name) => { setGuardianFileName(name || ''); setGuardianPromptSSP(ssp); }}
+            onLoadExisting={(ssp, name, file) => {
+              setGuardianFileName(name || '');
+              setGuardianSourceFile(file);
+              setGuardianPromptSSP(ssp);
+            }}
             onStartFresh={handleStartFresh}
             loading={loading}
           />
@@ -993,6 +1008,7 @@ function App() {
                 <ControlsList
                   controls={controls}
                   onControlUpdate={handleControlUpdate}
+                  oscalBackMatterResources={oscalBackMatterResources}
                   organizationName={systemInfo.organization || 'Organization'}
                   databaseIntegrationEnabled={databaseIntegrationEnabled}
                   adobeTeamOptions={adobeTeamOptions}

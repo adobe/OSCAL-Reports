@@ -471,53 +471,10 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.625rem 1rem;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  background-image: none;
-  box-shadow: none;
   font: inherit;
   font-size: 0.95rem;
   font-weight: 600;
   line-height: 1.2;
-  cursor: pointer;
-  transform: none;
-}
-
-.settings-view .btn-primary {
-  background-color: var(--action-bg);
-  color: var(--action-fg);
-}
-
-.settings-view .btn-primary:hover:not(:disabled) {
-  background-color: color-mix(in srgb, var(--action-bg) 90%, var(--action-fg));
-}
-
-.settings-view :is(.btn-secondary, .btn-outline-secondary, .btn-test) {
-  border-color: var(--border-control);
-  background-color: var(--surface-panel);
-  color: var(--text-primary);
-}
-
-.settings-view :is(.btn-secondary, .btn-outline-secondary, .btn-test):hover:not(:disabled) {
-  background-color: var(--surface-subtle);
-}
-
-.settings-view .btn-danger {
-  border-color: var(--error-fg);
-  background-color: var(--error-bg);
-  color: var(--error-fg);
-}
-
-.settings-view .btn-danger:hover:not(:disabled) {
-  background-color: color-mix(in srgb, var(--error-bg) 85%, var(--error-fg));
-}
-
-.settings-view :is(.btn-primary, .btn-secondary, .btn-outline-secondary, .btn-danger, .btn-test):disabled {
-  border-color: var(--border-divider);
-  background-color: var(--disabled-bg);
-  color: var(--disabled-fg);
-  opacity: 1;
-  cursor: not-allowed;
 }
 
 .settings-view .btn-large {

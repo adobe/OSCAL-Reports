@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+# Concept: Mukesh Kesharwani
+# Contact: mukesh.kesharwani@adobe.com
+set -u
+
+METRIC_NAMESPACE="${1:?metric namespace is required}"
+REGION="${2:?AWS region is required}"
+GREEN_SUBNET_ID="${3:?Green subnet ID is required}"
+BLUE_SUBNET_ID="${4:?Blue subnet ID is required}"
+SPLUNK_HOME="/opt/splunkforwarder"
+SPLUNK_METRICS_LOG="${SPLUNK_METRICS_LOG:-$SPLUNK_HOME/var/log/splunk/metrics.log}"
+SPLUNKD_LOG="${SPLUNKD_LOG:-$SPLUNK_HOME/var/log/splunk/splunkd.log}"
+
+warn() {
+  printf 'oscal-splunk-health: WARNING %s\n' "$*" >&2
+}
+
+IMDS_TOKEN="$(curl -sf -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' \
+  http://169.254.169.254/latest/api/token 2>/dev/null || true)"
+ROLE="unknown"
+if [ -n "$IMDS_TOKEN" ]; then
+  MACS="$(curl -sf -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" \
+    http://169.254.169.254/latest/meta-data/network/interfaces/macs/ 2>/dev/null || true)"
+  MAC="${MACS%%$'\n'*}"
+  MAC="${MAC%/}"
+  if [ -n "$MAC" ]; then
+    SUBNET_ID="$(curl -sf -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" \
+      "http://169.254.169.254/latest/meta-data/network/interfaces/macs/$MAC/subnet-id" 2>/dev/null || true)"
+    if [ "$SUBNET_ID" = "$GREEN_SUBNET_ID" ]; then
+      ROLE="green"
+    elif [ "$SUBNET_ID" = "$BLUE_SUBNET_ID" ]; then
+      ROLE="blue"
+    fi
+  fi
+fi
+
+if [ "$ROLE" = "unknown" ]; then
+  warn "could not determine Green/Blue role from IMDSv2 subnet metadata"
+fi
+
+if ! HEALTHY="$(python3 - "$SPLUNK_METRICS_LOG" "$SPLUNKD_LOG" <<'PY'
+from collections import deque
+from datetime import datetime, timedelta
+import re
+import sys
+
+timestamp_pattern = re.compile(
+    r"^(\d{2}-\d{2}-\d{4} \d{2}:\d{2}:\d{2}(?:\.\d+)?(?: [+-]\d{4})?)"
+)
+timestamp_formats = (
+    "%m-%d-%Y %H:%M:%S.%f %z",
+    "%m-%d-%Y %H:%M:%S %z",
+    "%m-%d-%Y %H:%M:%S.%f",
+    "%m-%d-%Y %H:%M:%S",
+)
+cutoff = datetime.now().astimezone() - timedelta(minutes=30)
+
+
+def recent_lines(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as log_file:
+            lines = deque(log_file, maxlen=20000)
+    except OSError:
+        return []
+
+    matches = []
+    for line in lines:
+        timestamp_match = timestamp_pattern.match(line)
+        if not timestamp_match:
+            continue
+        timestamp = None
+        for timestamp_format in timestamp_formats:
+            try:
+                timestamp = datetime.strptime(timestamp_match.group(1), timestamp_format)
+                break
+            except ValueError:
+                continue
+        if timestamp is None:
+            continue
+        if timestamp.tzinfo is None:
+            timestamp = timestamp.astimezone()
+        if timestamp >= cutoff:
+            matches.append(line)
+    return matches
+
+
+metrics = recent_lines(sys.argv[1])
+splunkd = recent_lines(sys.argv[2])
+connected = any(
+    "group=tcpout_connections" in line and "destIp=" in line and "destPort=" in line
+    for line in metrics
+)
+errno_104 = sum("sock_error = 104" in line for line in splunkd)
+
+if not connected:
+    print("oscal-splunk-health: no current tcpout connection found in metrics.log", file=sys.stderr)
+if errno_104:
+    print(f"oscal-splunk-health: {errno_104} recent errno 104 reset(s) in splunkd.log", file=sys.stderr)
+print("1" if connected and not errno_104 else "0")
+PY
+)"
+then
+  warn "could not evaluate recent Splunk forwarding logs"
+  HEALTHY=0
+fi
+if [ "$HEALTHY" != "0" ] && [ "$HEALTHY" != "1" ]; then
+  warn "forwarding log check returned an invalid health value"
+  HEALTHY=0
+fi
+
+if [ "$ROLE" = "unknown" ]; then HEALTHY=0; fi
+
+if ! command -v aws >/dev/null 2>&1; then
+  warn "AWS CLI is unavailable; cannot publish CloudWatch health metric"
+  exit 1
+fi
+
+if ! aws cloudwatch put-metric-data \
+  --namespace "$METRIC_NAMESPACE" \
+  --metric-name ForwardingHealthy \
+  --value "$HEALTHY" \
+  --unit Count \
+  --dimensions "Role=$ROLE" \
+  --region "$REGION"; then
+  warn "failed to publish CloudWatch health metric"
+  exit 1
+fi
+
+if [ "$HEALTHY" != "1" ]; then
+  warn "forwarding health failed for role $ROLE"
+  exit 1
+fi
+
+printf 'oscal-splunk-health: forwarding healthy for role %s\n' "$ROLE"

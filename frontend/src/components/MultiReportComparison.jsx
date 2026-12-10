@@ -1053,6 +1053,7 @@ function MultiReportComparison({ onBack, onShowSettings }) {
             organizationName={reports.baseline?.['system-security-plan']?.['system-characteristics']?.organization || 'Organization'}
             databaseIntegrationEnabled={databaseIntegrationEnabled}
             adobeTeamOptions={adobeTeamOptions}
+            oscalBackMatterResources={reports.baseline?.['system-security-plan']?.['back-matter']?.resources}
           />,
           document.body
         )}
@@ -1135,4 +1136,3 @@ function MultiReportComparison({ onBack, onShowSettings }) {
 }
 
 export default MultiReportComparison;
-

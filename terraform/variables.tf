@@ -268,6 +268,18 @@ variable "oscal_ssm_post_boot_association_enabled" {
   default     = true
 }
 
+variable "oscal_splunk_alert_topic_arn" {
+  description = "Optional existing SNS topic ARN for Splunk forwarding CloudWatch alarms. The topic must permit CloudWatch alarm delivery and have a confirmed subscriber."
+  type        = string
+  default     = null
+  nullable    = true
+
+  validation {
+    condition     = var.oscal_splunk_alert_topic_arn == null || can(regex("^arn:[^:]+:sns:[^:]+:[0-9]{12}:[A-Za-z0-9_-]+$", var.oscal_splunk_alert_topic_arn))
+    error_message = "oscal_splunk_alert_topic_arn must be an SNS topic ARN or null."
+  }
+}
+
 variable "oscal_ssm_release_s3_prefix" {
   description = "Optional object prefix inside s3_logs_bucket_name for SSM post-boot sync (e.g. releases/current). When set, instance role gains s3:GetObject on that prefix and the SSM document runs aws s3 sync into /opt/oscal/app (no --delete). Leave null to skip."
   type        = string

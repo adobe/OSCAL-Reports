@@ -5,7 +5,7 @@ Contact: mukesh.kesharwani@adobe.com
 
 # OSCAL Report Generator — Deployment & Operations Guide
 
-**Last updated:** 2026-09-08
+**Last updated:** 2026-12-10
 **Maintainer:** Mukesh Kesharwani <mkesharw@adobe.com>
 **Version:** see [CHANGELOG.md](CHANGELOG.md)
 
@@ -1390,6 +1390,33 @@ The Terraform template uses the **same** AMI resolution for Ollama as for Green/
 | Add Image Factory Amazon Linux | In `terraform.tfvars` set `image_factory_amazon_linux_ami_us_east_1 = "ami-xxxxxxxx"` (from Image Factory UI), or add entries in `terraform/image_factory_ami.tf` in `image_factory_amazon_linux_by_region`. Both Green/Blue and Ollama use it. |
 | Replace Ollama instance for new AMI | Legacy Ollama path only; current stacks use Bedrock (see [Amazon Bedrock Integration](#amazon-bedrock-integration-step-by-step-aws-setup)). |
 | Bucket naming | Lowercase; AMS prefix `ams-oscal-<account-id>` (e.g. `ams-oscal-442277170733`). Terraform lowercases the value. |
+
+### NotSendingSyslog / SSAAU-212 runbook
+
+The post-boot SSM association checks every 30 minutes for a recent `tcpout_connections`
+entry in the Universal Forwarder's `metrics.log` and for `sock_error = 104` entries in
+the preceding 30 minutes of `splunkd.log`. A metric value of `0` means the forwarding
+socket is not active or a recent connection reset was logged; `1` means the check is
+healthy. The metric confirms an open forwarding socket, not that the data was indexed.
+
+1. Check the `*-splunk-forwarding-green` or `*-splunk-forwarding-blue` CloudWatch alarm.
+   The alarm requires two consecutive 30-minute unhealthy periods. The configured
+   active role also alarms when its health metric is missing; the passive role's missing
+   data is ignored because its ASG can legitimately be scaled to zero.
+2. Review the latest SSM post-boot output under `ssm/oscal-post-boot/` in the logs bucket.
+   It records the active socket result and any recent errno 104 events.
+3. Verify `emissary=trusted` is present on both the OSCAL VPC and the public subnets in
+   Terraform and in AWS. After correcting a missing tag, allow up to 20 minutes for the
+   Adobe Emissary allowlist to propagate, then recheck forwarding.
+4. Confirm logs are arriving in the Syslog Verification and TATL dashboards. A healthy
+   local socket check alone does not confirm Splunk ingestion.
+5. To deliver notifications, set `oscal_splunk_alert_topic_arn` to an existing SNS topic
+   in the environment's Terraform variables. Ensure its topic policy permits CloudWatch
+   alarm delivery and at least one subscriber is confirmed. Without a topic ARN, the alarm
+   state remains visible in CloudWatch but no external notification is sent.
+6. If the connection remains unhealthy, use
+   [diagnose-splunk-uf-on-ec2.sh](../scripts/debug/diagnose-splunk-uf-on-ec2.sh) and
+   escalate through `#splunk-users` or the LOGREQ queue.
 
 ---
 

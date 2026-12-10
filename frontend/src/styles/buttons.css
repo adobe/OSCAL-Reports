@@ -1,0 +1,76 @@
+/*
+ * Concept: Mukesh Kesharwani
+ * Contact: mukesh.kesharwani@adobe.com
+ */
+/* Layered important visuals outrank legacy screen and inline styles, even when
+   a lazy-loaded screen inserts its CSS later. Layout and sizes remain local. */
+@layer shared-buttons {
+  :where(button, .btn, input[type="button"], input[type="submit"], input[type="reset"]) {
+    background: var(--button-secondary-bg) !important;
+    color: var(--button-secondary-fg) !important;
+    border: 1px solid var(--button-edge) !important;
+    border-radius: var(--radius-control) !important;
+    box-shadow: var(--button-raised) !important;
+    transform: none !important;
+    transition: transform 120ms ease, box-shadow 120ms ease !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+  }
+
+  :where(.btn-primary, .btn-danger, .btn-error) {
+    background: var(--button-primary-bg) !important;
+    color: var(--button-primary-fg) !important;
+  }
+
+  :where(.btn-success) {
+    background: var(--button-success-bg) !important;
+    color: var(--button-success-fg) !important;
+  }
+
+  :where(.btn-warning) {
+    background: var(--button-warning-bg) !important;
+    color: var(--button-warning-fg) !important;
+  }
+
+  :where(button, .btn, input[type="button"], input[type="submit"], input[type="reset"]):is(
+    [aria-selected="true"], [aria-pressed="true"], .active) {
+    background: var(--selection-bg) !important;
+    color: var(--selection-fg) !important;
+    border-color: var(--selection-fg) !important;
+  }
+
+  :where(button, .btn, input[type="button"], input[type="submit"], input[type="reset"]):hover:not(
+    :disabled, [aria-disabled="true"]) {
+    box-shadow: var(--button-hover) !important;
+    transform: translateY(-1px) !important;
+  }
+
+  :where(button, .btn, input[type="button"], input[type="submit"], input[type="reset"]):active:not(
+    :disabled, [aria-disabled="true"]) {
+    box-shadow: var(--button-pressed) !important;
+    transform: translateY(2px) !important;
+  }
+
+  :where(button, .btn, input[type="button"], input[type="submit"], input[type="reset"]):focus-visible {
+    outline: 2px solid var(--focus-ring) !important;
+    outline-offset: 3px !important;
+  }
+
+  :where(button, .btn, input[type="button"], input[type="submit"], input[type="reset"]):is(
+    :disabled, [aria-disabled="true"]) {
+    background: var(--disabled-bg) !important;
+    color: var(--disabled-fg) !important;
+    border-color: var(--border-control) !important;
+    box-shadow: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+    cursor: not-allowed !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where(button, .btn, input[type="button"], input[type="submit"], input[type="reset"]) {
+      transition: none !important;
+      transform: none !important;
+    }
+  }
+}

@@ -282,7 +282,8 @@ export function createGuardianAssessmentService({
         failure.upstreamStatus = response.status;
         throw failure;
       }
-      if (response.data?.contractVersion !== '1') {
+      const expectedVersion = path === '/ssp/preview' && data?.contractVersion === '2' ? '2' : '1';
+      if (response.data?.contractVersion !== expectedVersion) {
         throw new GuardianError(502, 'guardian_assessment_contract_invalid', 'Guardian returned an unsupported assessment contract.');
       }
       return response.data;
@@ -398,15 +399,18 @@ export function createGuardianAssessmentService({
   async function assessment(session, selection) {
     const context = await access(session, selection);
     audit(session, 'fetch', { provider: selection.provider, targetId: selection.targetId, runId: selection.runId });
-    const result = await call(session, context, `/assessments/${selection.provider}/${encodeURIComponent(selection.runId)}/${encodeURIComponent(selection.targetId)}`);
+    const path = `/assessments/${selection.provider}/${encodeURIComponent(selection.runId)}/${encodeURIComponent(selection.targetId)}`;
+    const result = await call(session, context, path);
     audit(session, 'fetched', { provider: selection.provider, targetId: selection.targetId, runId: selection.runId,
       assessmentHash: result.assessmentHash });
-    return result;
+    const endpoint = new URL(context.privileged ? context.config.genericUrl : context.config.url);
+    return { ...result, retrievalUrl: `${endpoint.origin}${endpoint.pathname.replace(/\/$/, '')}${path}` };
   }
 
   async function preview(session, body) {
     const context = await access(session, body);
     if (!body?.ssp?.['system-security-plan'] || !/^[a-f0-9]{64}$/.test(body.assessmentHash || '') ||
+      (body.contractVersion !== undefined && body.contractVersion !== '2') ||
       typeof body.bindUnlinkedAssessment !== 'boolean') {
       throw new GuardianError(400, 'guardian_preview_invalid', 'Select a report and assessment before requesting a preview.');
     }
@@ -419,6 +423,7 @@ export function createGuardianAssessmentService({
       provider: body.provider, runId: body.runId, targetId: body.targetId,
       ssp: body.ssp, assessmentHash: body.assessmentHash, bindUnlinkedAssessment: body.bindUnlinkedAssessment,
       returnPatch: true,
+      ...(body.contractVersion === '2' && { contractVersion: '2' }),
     });
   }
 

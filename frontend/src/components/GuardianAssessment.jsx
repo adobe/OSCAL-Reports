@@ -8,13 +8,14 @@ import { useAuth } from '../contexts/AuthContext';
 import { sha256Json } from '../services/guardianLocalContract.js';
 import { projectGuardianReport, validateGuardianAssessment, validateGuardianPatch,
   validateFinalizedGuardianRevision } from '../services/guardianAssessmentContract.js';
+import { confirmGuardianProps, normalizeGuardianSource, populateGuardianControlType, willReplaceManualEvidence } from '../services/guardianControlData.js';
 import { loadGuardianRevision, saveGuardianRevision, guardianDownloadName } from '../utils/guardianRevisions.js';
 import { downloadJsonFile } from '../utils/exportSsp.js';
 import './GuardianAssessment.css';
 
 const MAX_FILE_BYTES = 16 * 1024 * 1024;
 const MAX_RUN_PAGES = 100;
-const MAX_RUNS_PER_LOAD = 365;
+const MAX_RUNS_PER_LOAD = 180;
 const runTimestamp = run => {
   const timestamp = Date.parse(run.generatedAt);
   return Number.isFinite(timestamp) ? timestamp : -Infinity;
@@ -33,13 +34,14 @@ const systemId = report => {
 };
 const systemName = report => report['system-security-plan']['system-characteristics']?.['system-name'] || '';
 
-export default function GuardianAssessment({ initialReport = null, initialFileName = '', onAdopt, onBack,
+export default function GuardianAssessment({ initialReport = null, initialFileName = '', initialSourceFile = null, onAdopt, onBack,
   adoptLabel = 'Use saved revision in report editor', backLabel = 'Back to report workflow' }) {
   const { user, getAuthConfig } = useAuth();
   // `original` is the report exactly as loaded; `report` is the working copy that provider results are added to.
   const [original, setOriginal] = useState(initialReport);
+  const [sourceFile, setSourceFile] = useState(initialSourceFile);
   const [report, setReport] = useState(initialReport);
-  const [loadedHash, setLoadedHash] = useState('');
+  const [loaded, setLoaded] = useState(null);
   const [fileName, setFileName] = useState(initialFileName);
   const [status, setStatus] = useState(null);
   const [targetKey, setTargetKey] = useState('');
@@ -56,17 +58,17 @@ export default function GuardianAssessment({ initialReport = null, initialFileNa
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const generation = useRef(0);
-  const adoptedFor = useRef('');
+  const startedAgain = useRef(null);
   const scrollToSaved = useRef(false);
   const savedRef = useRef(null);
   const target = status?.targets?.find(item => `${item.provider}/${item.targetId}` === targetKey);
   const hasMoreRuns = Boolean(nextToken) || pendingRuns.length > 0;
   const selection = target && { provider: target.provider, targetId: target.targetId, runId };
   // The saved revision belongs to this report when it was built on it, or is the file that was loaded.
-  const continuing = Boolean(saved && (report === saved.ssp ||
-    (report === original && loadedHash && loadedHash === saved.revisionHash)));
+  const loadedHashes = loaded?.original === original ? loaded.hashes : [];
+  const continuing = Boolean(saved && report === saved.ssp);
   const savedMatchesLoaded = Boolean(saved && (continuing ||
-    (loadedHash && (loadedHash === saved.sourceHash || loadedHash === saved.revisionHash))));
+    loadedHashes.includes(saved.sourceHash) || loadedHashes.includes(saved.revisionHash)));
   const appliedSoFar = continuing ? saved.applied || [] : [];
 
   useEffect(() => {
@@ -89,19 +91,22 @@ export default function GuardianAssessment({ initialReport = null, initialFileNa
 
   useEffect(() => {
     let active = true;
-    setLoadedHash('');
-    if (original) { sha256Json(original).then(hash => { if (active) { setLoadedHash(hash); } }); }
+    if (original) {
+      const working = normalizeGuardianSource(original);
+      Promise.all([sha256Json(working), working === original ? null : sha256Json(original)])
+        .then(hashes => { if (active) setLoaded({ original, hashes: hashes.filter(Boolean) }); })
+        .catch(error => { if (active) setMessage(errorMessage(error)); });
+    }
     return () => { active = false; };
   }, [original]);
 
   // Open on top of the revision already saved for this report so a later provider adds to it.
   useEffect(() => {
-    if (saved && loadedHash && loadedHash === saved.sourceHash && report === original && adoptedFor.current !== loadedHash) {
-      adoptedFor.current = loadedHash;
+    if (savedMatchesLoaded && !continuing && original && startedAgain.current !== original) {
       setReport(saved.ssp);
       setMessage('Continuing from the revision already saved for this report. New provider results are added to it.');
     }
-  }, [saved, loadedHash, report, original]);
+  }, [saved, savedMatchesLoaded, continuing, original]);
 
   useEffect(() => {
     if (scrollToSaved.current && savedRef.current) {
@@ -138,6 +143,7 @@ export default function GuardianAssessment({ initialReport = null, initialFileNa
     if (!file) { return; }
     invalidate();
     setOriginal(null);
+    setSourceFile(null);
     setReport(null);
     setFileName(file.name);
     await perform(async current => {
@@ -148,7 +154,7 @@ export default function GuardianAssessment({ initialReport = null, initialFileNa
         !Array.isArray(ssp['control-implementation']?.['implemented-requirements'])) {
         throw new Error('Select an OSCAL system-security-plan with a UUID and implemented requirements.');
       }
-      if (current()) { setOriginal(document); setReport(document); }
+      if (current()) { setOriginal(document); setSourceFile(file); setReport(document); }
     });
   }
 
@@ -209,7 +215,10 @@ export default function GuardianAssessment({ initialReport = null, initialFileNa
     await perform(async current => {
       const { data } = await axios.get('/api/guardian/assessments/result', { ...getAuthConfig(), params: selection });
       const validated = await validateGuardianAssessment(data, selection, report);
-      if (current()) { setResult(validated); }
+      if (current()) { setResult({
+        ...validated, retrievalUrl: data.retrievalUrl,
+        previewContractVersion: data.previewContractVersion === '2' ? '2' : '1',
+      }); }
     });
   }
 
@@ -218,10 +227,11 @@ export default function GuardianAssessment({ initialReport = null, initialFileNa
     setConfirmed(false);
     await perform(async current => {
       const { data } = await axios.post('/api/guardian/assessments/preview', {
-        ...selection, ssp: projectGuardianReport(report, result.assessment), assessmentHash: result.assessmentHash,
+        ...selection, ssp: projectGuardianReport(report, result.assessment, result.previewContractVersion), assessmentHash: result.assessmentHash,
         bindUnlinkedAssessment: bindUnlinked, returnPatch: true,
+        ...(result.previewContractVersion === '2' && { contractVersion: '2' }),
       }, { ...getAuthConfig(), timeout: PREVIEW_TIMEOUT_MS });
-      const validated = await validateGuardianPatch(data, report, result.assessment, result.assessmentHash);
+      const validated = await validateGuardianPatch(data, report, result.assessment, result.assessmentHash, result.previewContractVersion);
       if (current()) { setPreview(validated); }
     });
   }
@@ -231,15 +241,22 @@ export default function GuardianAssessment({ initialReport = null, initialFileNa
       if (!confirmed || !preview || await sha256Json(report) !== preview.sourceHash) {
         throw new Error('The selected report changed. Fetch and preview again before confirming.');
       }
-      const validated = await validateGuardianPatch(preview, report, result.assessment, result.assessmentHash);
+      const validated = await validateGuardianPatch(preview, report, result.assessment, result.assessmentHash, result.previewContractVersion);
+      const changes = new Map(validated.changes.map(change => [change.controlId.toLowerCase(), change]));
+      for (const row of validated.ssp['system-security-plan']['control-implementation']['implemented-requirements']) {
+        const change = changes.get(row['control-id'].toLowerCase());
+        if (change) row.props = confirmGuardianProps(change.before, row.props, result.retrievalUrl);
+        else if (row.props) row.props = populateGuardianControlType(row.props);
+      }
       const { data } = await axios.post('/api/guardian/assessments/finalize', { ssp: validated.ssp }, getAuthConfig());
       const finalized = await validateFinalizedGuardianRevision(data, validated.ssp);
       if (!current()) { throw new Error('The active report session changed. Review the report again before saving.'); }
       const savedAt = new Date().toISOString();
       const revision = {
         source: continuing ? saved.source : original, ssp: finalized, selection,
+        sourceFile: continuing ? saved.sourceFile : sourceFile,
         assessmentHash: result.assessmentHash, savedAt, fileName: fileName || saved?.fileName || '',
-        sourceHash: continuing ? saved.sourceHash : loadedHash || await sha256Json(original),
+        sourceHash: continuing ? saved.sourceHash : loadedHashes[0] || await sha256Json(normalizeGuardianSource(original)),
         revisionHash: await sha256Json(finalized),
         applied: [...appliedSoFar, { provider: selection.provider, targetId: selection.targetId, runId: selection.runId, savedAt }],
       };
@@ -355,11 +372,15 @@ export default function GuardianAssessment({ initialReport = null, initialFileNa
       )}
       {preview && <section>
         <h3>Review {preview.updated} control changes</h3>
+        <p>Missing Control Type values on controls with Guardian history will also be set to Automated by Tools.
+          Existing recorded types are retained.</p>
         <div className="guardian-assessment-rows">
           {preview.changes.map(change => <article key={change.controlId}>
             <h4>{change.controlId}</h4>
             <p>Before</p><pre>{JSON.stringify(change.before, null, 2)}</pre>
-            <p>After</p><pre>{JSON.stringify(change.after, null, 2)}</pre>
+            <p>After</p><pre>{JSON.stringify(confirmGuardianProps(change.before, change.after, result.retrievalUrl), null, 2)}</pre>
+            {willReplaceManualEvidence(change) && <p role="alert">This import will replace the existing evidence for this control, including any manual edits.</p>}
+            {change.links && <><p>Evidence links</p><pre>{JSON.stringify(change.links.after, null, 2)}</pre></>}
           </article>)}
         </div>
         <label><input type="checkbox" checked={confirmed} disabled={busy}
@@ -370,10 +391,10 @@ export default function GuardianAssessment({ initialReport = null, initialFileNa
           Confirm and populate new report revision
         </button>
       </section>}
-      {report && original && report !== original && <p>Working on a saved revision with the results below applied.
+      {continuing && <p>Working on a saved revision with the results below applied.
         <button type="button" className="btn btn-secondary" disabled={busy}
-          onClick={() => { invalidate(); setReport(original); }}>Start again from the original report</button></p>}
-      {saved && loadedHash && !savedMatchesLoaded && <p>A saved Guardian revision from {saved.savedAt} {saved.sourceHash
+          onClick={() => { invalidate(); startedAgain.current = original; setReport(original); }}>Start again from the loaded report</button></p>}
+      {saved && loadedHashes.length > 0 && !savedMatchesLoaded && <p>A saved Guardian revision from {saved.savedAt} {saved.sourceHash
         ? 'belongs to a different report and is not used here. This does not prevent previewing the report currently loaded.'
         : 'was saved by an earlier version and cannot be matched to this report, so it is not used here. This does not prevent previewing the report currently loaded.'}</p>}
       {saved && savedMatchesLoaded && <section ref={savedRef}>
@@ -388,7 +409,9 @@ export default function GuardianAssessment({ initialReport = null, initialFileNa
         <button type="button" className="btn btn-secondary"
           onClick={() => downloadJsonFile(saved.ssp, guardianDownloadName(saved.fileName || fileName))}>Download populated SSP</button>
         <button type="button" className="btn btn-secondary"
-          onClick={() => downloadJsonFile(saved.source, 'guardian-original-ssp.json')}>Download unchanged source SSP</button>
+          onClick={() => downloadJsonFile(saved.sourceFile || saved.source, 'guardian-original-ssp.json')}>
+          {saved.sourceFile ? 'Download unchanged source SSP' : 'Download source SSP as JSON'}
+        </button>
       </section>}
       {busy && <p role="status">Working...</p>}
       {message && <p role="status" aria-live="polite">{message}</p>}

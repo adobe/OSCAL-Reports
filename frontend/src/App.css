@@ -325,43 +325,6 @@
   gap: 0.5rem;
 }
 
-.btn:disabled {
-  background: var(--disabled-bg);
-  color: var(--disabled-fg);
-  border-color: var(--border-divider);
-  opacity: 1;
-  cursor: not-allowed;
-}
-
-.btn-primary {
-  background: var(--action-bg);
-  color: var(--action-fg);
-}
-
-.btn-primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--action-bg) 90%, var(--action-fg));
-}
-
-.btn-secondary {
-  background: var(--surface-panel);
-  color: var(--text-primary);
-  border-color: var(--border-control);
-}
-
-.btn-secondary:hover:not(:disabled) {
-  background: var(--surface-subtle);
-}
-
-.btn-success {
-  background: var(--success-bg);
-  color: var(--success-fg);
-  border-color: var(--success-fg);
-}
-
-.btn-success:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--success-bg) 90%, var(--success-fg));
-}
-
 @media (max-width: 768px) {
   .app-header h1 {
     font-size: 1.125rem;

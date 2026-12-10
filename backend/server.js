@@ -17,6 +17,9 @@ import { generateAcscExcelExport } from './acscExcelExport.js';
 import { complianceReportContentDisposition } from './utils/complianceReportFileName.js';
 import { generatePDFReport } from './pdfExport.js';
 import { compareWithExistingSSP, extractControlsFromSSP, prepareSspExportPayload } from './sspComparisonV3.js';
+import {
+  catalogStructureProp, flattenOSCALPropValue, guardianControlFields, implementationNarrativeProp, resolveEffectiveControlStatus,
+} from './guardianOSCAL.js';
 import { parseCCMExcel } from './ccmImport.js';
 import { validateOSCAL, getValidatorStatus } from './oscalValidator.js';
 import { loadConfig, getResolvedConfig, getResolvedDatabaseConfigForTest, saveConfig, validateConfig, prepareConfigForSave, getConfigDir, applyGenericSsoEnvOverrides, ensureConfigSecretsProtected } from './configManager.js';
@@ -4457,7 +4460,9 @@ app.post('/api/prepare-ssp-export', async (req, res) => {
 // OWASP API Security: Implements request size limits to prevent DoS attacks
 app.post('/api/generate-ssp', async (req, res) => {
   try {
-    const { metadata, controls, systemInfo, validationOptions = {} } = req.body;
+    const { metadata, controls, systemInfo, validationOptions = {}, oscalBackMatterResources } = req.body;
+    const guardianExport = Array.isArray(controls) && controls.some(control =>
+      Array.isArray(control?.apiDataHistory) && control.apiDataHistory.some(entry => entry?.provider && entry?.generatedAt));
 
     const limitErr = validateExportGenerationLimits(controls, metadata);
     if (limitErr) {
@@ -4678,7 +4683,7 @@ app.post('/api/generate-ssp', async (req, res) => {
           }
         },
         "system-implementation": {
-          description: (() => {
+          [guardianExport ? 'remarks' : 'description']: (() => {
             // Combine system description and CSP provider details
             let implDesc = sanitizeOSCALString(systemInfo.description) || "System implementation description";
             
@@ -4705,17 +4710,20 @@ app.post('/api/generate-ssp', async (req, res) => {
           "implemented-requirements": controls.map(control => {
             // Build the implemented requirement with proper OSCAL structure
             const implementedReq = {
-              uuid: uuidv4(),
+              uuid: control.oscalUuid || uuidv4(),
               "control-id": sanitizeOSCALString(control.id, true),
-              description: sanitizeOSCALString(control.implementation || control.description, true)
+              ...(!guardianExport && {
+                description: sanitizeOSCALString(control.implementation || control.description, true),
+              }),
             };
+            if (Array.isArray(control.oscalLinks) && control.oscalLinks.length) implementedReq.links = control.oscalLinks;
             
             // Preserve catalog props and add implementation props
             const catalogProps = sanitizeProps(control.props || []);
             const implementationProps = [
               {
                 name: "implementation-status",
-                value: sanitizeOSCALString(control.status, true)
+                value: sanitizeOSCALString(resolveEffectiveControlStatus(control), true)
               }
             ];
             
@@ -4742,6 +4750,7 @@ app.post('/api/generate-ssp', async (req, res) => {
             // Add custom fields as props (OSCAL-compliant way)
             // Conditionally exclude custom props if "No Additional Properties" validation is enabled
             const customFieldsMapping = {
+              ...guardianControlFields,
               'responsibleParty': 'responsible-party',
               'adobeTeamResponsible': 'adobe-team-responsible',
               'controlOwner': 'control-owner',
@@ -4774,9 +4783,8 @@ app.post('/api/generate-ssp', async (req, res) => {
                 const rawValue = control[field];
                 // Include field if it has any value (even empty string will get placeholder)
                 if (rawValue !== undefined && rawValue !== null) {
-                  const sanitizedValue = typeof rawValue === 'object' 
-                    ? sanitizeOSCALString(JSON.stringify(rawValue), true)
-                    : sanitizeOSCALString(String(rawValue), true);
+                  const value = typeof rawValue === 'object' ? JSON.stringify(rawValue) : String(rawValue);
+                  const sanitizedValue = sanitizeOSCALString(value, true);
                   
                   // Always add - sanitizeOSCALString returns placeholder for empty values
                 customProps.push({
@@ -4787,10 +4795,22 @@ app.post('/api/generate-ssp', async (req, res) => {
             });
             }
             
-            implementedReq.props = sanitizeProps([...catalogProps, ...implementationProps, ...customProps]);
+            const catalogStructure = {
+              ...(control.class && { class: control.class }),
+              ...(control.params?.length && { params: control.params }),
+              ...(control.parts?.length && { parts: control.parts }),
+            };
+            const compatibilityProps = guardianExport ? [
+              ...(control.implementation ? [{ name: implementationNarrativeProp, value: control.implementation }] : []),
+              ...(Object.keys(catalogStructure).length ? [{ name: catalogStructureProp, value: JSON.stringify(catalogStructure) }] : []),
+            ] : [];
+            const props = sanitizeProps([...catalogProps, ...implementationProps, ...customProps, ...compatibilityProps]);
+            implementedReq.props = guardianExport
+              ? props.map(prop => ({ ...prop, value: flattenOSCALPropValue(prop.value) }))
+              : props;
             
             // Preserve catalog params if they exist (sanitize all strings)
-            if (control.params && control.params.length > 0) {
+            if (!guardianExport && control.params && control.params.length > 0) {
               const sanitizedParams = sanitizeOSCALObject(control.params);
               if (sanitizedParams) {
                 implementedReq.params = sanitizedParams;
@@ -4798,7 +4818,7 @@ app.post('/api/generate-ssp', async (req, res) => {
             }
             
             // Preserve or create parts structure (sanitize all strings)
-            if (control.parts && control.parts.length > 0) {
+            if (!guardianExport && control.parts && control.parts.length > 0) {
               const sanitizedParts = sanitizeOSCALObject(control.parts);
               if (sanitizedParts) {
                 implementedReq.parts = sanitizedParts;
@@ -4821,7 +4841,7 @@ app.post('/api/generate-ssp', async (req, res) => {
             
             // Preserve class if present (sanitized) - only if present and not empty
             const sanitizedClass = sanitizeOSCALString(control.class, false);
-            if (sanitizedClass) {
+            if (!guardianExport && sanitizedClass) {
               implementedReq.class = sanitizedClass;
             }
             
@@ -4832,7 +4852,10 @@ app.post('/api/generate-ssp', async (req, res) => {
             
             return implementedReq;
           })
-        }
+        },
+        ...(Array.isArray(oscalBackMatterResources) && oscalBackMatterResources.length && {
+          'back-matter': { resources: oscalBackMatterResources },
+        }),
       }
     };
 

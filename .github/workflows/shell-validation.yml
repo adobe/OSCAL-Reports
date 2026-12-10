@@ -9,22 +9,32 @@ name: Shell Script Validation
 on:
   pull_request:
     branches:
+      - Development
+      - Quality
       - Main
+      - Prod
     paths:
       - '**.sh'
       - '.github/workflows/**.yml'
       - '.githooks/**'
       - '**.tf'
       - '**.tfvars'
+      - 'terraform/**/*.tftpl'
+      - 'test_cases/scripts/**'
   push:
     branches:
+      - Development
+      - Quality
       - Main
+      - Prod
     paths:
       - '**.sh'
       - '.github/workflows/**.yml'
       - '.githooks/**'
       - '**.tf'
       - '**.tfvars'
+      - 'terraform/**/*.tftpl'
+      - 'test_cases/scripts/**'
 
 concurrency:
   group: shell-validation-${{ github.ref }}
@@ -109,7 +119,11 @@ jobs:
 
       - name: 🧪 Deployment passive-wake and SSM transport tests
         run: |
-          node --test test_cases/scripts/operator-script-layout.test.mjs test_cases/scripts/alb-hsts.test.mjs
+          node --test \
+            test_cases/scripts/operator-script-layout.test.mjs \
+            test_cases/scripts/alb-hsts.test.mjs \
+            test_cases/scripts/emissary-tags.test.mjs \
+            test_cases/scripts/splunk-forwarding-health.test.mjs
           bash scripts/ci/test-deploy-passive-wake.sh
           bash scripts/ci/test-deploy-ssm-transport.sh
           bash scripts/ci/test-deploy-constants-sync.sh

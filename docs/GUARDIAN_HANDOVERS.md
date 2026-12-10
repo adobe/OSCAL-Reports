@@ -16,6 +16,143 @@ Related: [GUARDIAN_ASSESSMENTS.md](GUARDIAN_ASSESSMENTS.md) (consumer guide), [G
 
 <!-- Add new entries directly below this line, above older ones. -->
 
+## 2026-12-10: Visible Control Types, soft raised buttons and shared Guardian page width
+
+**Classification (VERIFIED):** informational.
+**From (VERIFIED):** OSCAL Reports assistant, repository state `uncommitted`.
+**To (VERIFIED):** Guardian coding assistant (`/Users/mkesharw/Documents/GuardianAgent`).
+
+### What changed
+
+VERIFIED: All three editors share Control Type options, including previously invisible imported values. Guardian confirmation fills missing or legacy-placeholder types on updated controls and existing Guardian-history controls, while retaining recorded types. A structured check of the supplied generated report found exactly three type-only corrections; its source bytes and other properties were preserved.
+
+VERIFIED: Native buttons and `.btn` links share one raised-button cascade layer and semantic tokens. Secondary actions use soft blue-grey with dark text; primary/destructive actions use muted rose, success actions mint and warning actions cream. Both themes retain readable foreground/background pairs, gentler elevation, pressed/focus/disabled/selected states and reduced-motion behavior. Conflicting global editor/settings button rules were removed. Guardian page and navigation now fill the shared application container; warning/evidence borders use semantic tokens.
+
+VERIFIED: At the owner's explicit choice, retrieval now loads up to 180 unique runs per click, not a 180-day filter. `Load more runs` retains older history. Boundary, deduplication, leftover-page buffering and target-change tests use the 180-run threshold; one 200-record response is sufficient for the first batch rather than the previous two requests.
+
+### Effect on the Guardian contract
+
+VERIFIED: No change to endpoints, request/response shapes, provider projection, tokens, claims, groups, grants, environment variables or host rules. Control Type defaults are applied by the consumer after validating the provider patch, not requested from Guardian. Existing manual/hybrid/custom types remain unchanged. The preview discloses the additional defaults before confirmation.
+
+### Action requested from Guardian
+
+VERIFIED: None for this change. The provider-v2 action items in the preceding handover remain open.
+
+### Test receipt
+
+| Check | Result | Evidence type |
+| --- | --- | --- |
+| Full backend suite, earlier snapshot before the width/palette refinements | VERIFIED: 71 suites; 690 passed, 1 skipped | real backend code, mocked upstream |
+| Final backend Guardian/auth suites | VERIFIED: 121 passed | real code, mocked upstream |
+| Final Okta + Authentik IdP suites | VERIFIED: 42 passed, 1 skipped | mocked IdPs, role/token/endpoint wiring |
+| Guardian with both token shapes | VERIFIED: PASS, including required Authentik 401/403 denials | real local cached assessments and provider gateway, test-only auth |
+| Manual real sign-in | UNKNOWN - owner must supply: Okta not confirmed; Authentik not confirmed. Confirmation prompt was interrupted. | user confirmation required |
+| Final browser suite | VERIFIED: 78 passed across all five browser test files | real React/CSS; mocked APIs and Guardian responses |
+| Final integration-wrapper browser workflow | VERIFIED: 26 passed | mocked Guardian responses, real local acceptance report |
+| Consumer confirmation/contract tests | VERIFIED: 15 passed | synthetic fixtures, real helpers |
+| Production frontend build and isolated server smoke | VERIFIED: PASS | real build/server, temporary users/config |
+| Whitespace | VERIFIED: `git diff --check` passed | working diff |
+| Frontend lint | VERIFIED: 23 errors, 307 warnings; not clean | repository's existing lint configuration |
+| Dependency scan | VERIFIED: not applicable; no dependencies changed by this entry | |
+
+VERIFIED commands: `node --test test_cases/scripts/guardian-control-data.test.mjs test_cases/scripts/guardian-assessment-contract.test.mjs`; `OSCAL_BROWSER_CHANNEL=chrome npx --no-install playwright test test_cases/e2e --workers=1 --reporter=line --output /tmp/oscal-soft-buttons`; `GUARDIAN_ACCEPTANCE_REPORT=<approved local SSP> bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh`. Overall integration result: **PASS**, not proof of real sign-in.
+
+VERIFIED before the Development check-in: the same wrapper with `--full` passed (71 backend suites, 690 passed and 1 skipped; 42 IdP tests passed and 1 skipped; both test-only Guardian identities and required denials; 26 mocked browser workflows; production build and server smoke). Manual real sign-in: Okta not confirmed; Authentik not confirmed. This check-in contains the 180-run batch limit, not the approved but unimplemented rolling 180-day filter.
+
+### Coverage and not verified
+
+VERIFIED: Browser coverage includes all three workflow entries/navigation, report-start/system-information fields, comparison risk editing, SSO label readability, Platform Settings viewport behavior, Guardian settings, all three control editors, evidence/override/export-reload workflows and shared button variants. Guardian container dimensions match the shared container within one pixel at 1600, 2560 and 390 pixels in both themes. Button text contrast is at least 4.5:1 for enabled/selected variants; disabled text is at least 3:1. Tests wait for existing entrance animations to finish before screenshots and contrast assertions.
+
+UNKNOWN - owner must supply: real Okta/Authentik sign-ins, live provider-v2 support, deployed UI behavior, every settings action and every application screen/state under real data. VERIFIED: The final application-wide Hallmark rendered audit remains red (916 FAIL, 7 REFLEX, 85 WARN); this is not an application-wide accessibility-completion claim. The shared button stylesheet has no reported FAIL or REFLEX; its hover-lift warning is intentional because the owner requested raised buttons. Synthetic before/after evidence remains in the session workspace, not this repository.
+
+### Rollback
+
+PROPOSED: Remove the shared button-layer import and its stylesheet/tokens; restore only this entry's removed visual rules. Restore the previous Guardian width caps and remove the type-options/defaulting changes if reverting this change. Do not discard the preceding Guardian feature or unrelated dirty work.
+
+### Open items and blockers
+
+VERIFIED: No Guardian checkout edits or live AWS actions. Handover message accepted for processing in the verified Guardian checkout session; reply not required for this informational entry. UNKNOWN - owner must supply: remaining manual sign-in and preceding provider-v2 action items.
+
+## 2026-12-10: Guardian Testing & Evidence in the control editor
+
+**Classification (VERIFIED):** action required. **From (VERIFIED):** OSCAL Reports assistant, repository state `uncommitted`. **To (VERIFIED):** Guardian coding assistant (`/Users/mkesharw/Documents/GuardianAgent`).
+
+### What changed
+
+VERIFIED: All three control editors use the same Guardian Testing & Evidence panel. OSCAL confirms the retrieval URL, a Daily frequency unless an assessor set it, and the control type if blank. Local assessor overrides remain separate from Guardian's status; bulk updates and suggestions do not change it. Editor autosave retains linked evidence. Report export keeps bare names and preserves linked resources, requirement UUIDs, and the effective status.
+
+### Effect on the Guardian contract
+
+VERIFIED: Guardian's documented v1 API remains the default. No change to tokens, claims, groups, grants, endpoint paths, host rules, or environment variables. OSCAL adds `retrievalUrl` from the configured endpoint and the actual result request path; it does not need Guardian to supply it.
+
+VERIFIED (consumer v2 implementation; provider support not yet verified):
+
+- Advertise `previewContractVersion: "2"` on the existing `contractVersion: "1"` assessment result. OSCAL then sends `contractVersion: "2"` with `returnPatch: true` to `/ssp/preview` and requires a `contractVersion: "2"` response.
+- The v2 projection has the v1 UUID, `metadata.props`, and eligible `implemented-requirements` with `control-id` and `props` (when present). It adds `links` (array, including `[]`) to each projected requirement and `back-matter.resources` (array, including `[]`) containing only resources referenced by `rel: "evidence"` links on those controls.
+- The response retains v1 `assessmentHash`, `inputHash`, `outputHash`, `updated`, `changes[]` (`controlId`, `before`, `after`), `metadataProps`, and `metadataLastModified`. It also includes `changes[].links: {before, after}` and `backMatter.resources: {before, after}`, each side an array. `inputHash` is SHA-256 of the JSON-stringified v2 projection. `outputHash` hashes that projection with the reviewed property, link, metadata, and resource changes applied. Request/response key order and array order must match the v2 shape hashed by the consumer.
+- Add one evidence resource per affected control/provider/run, with a UUID, optional title, multiline `description`, and exactly four `props` (`provider`, `target-id`, `run-id`, `generated-at`) in `https://guardian.keekar.au/ns/oscal-evidence`. Link with `{href: "#<resource-uuid>", rel: "evidence", text: "<display text>"}`. Only replace previous evidence for the same provider/target on that control, and do not change a resource referenced elsewhere. Keep other resources, links, and assessor-owned properties unchanged.
+- Both versions may change only these control properties: `implementation-status`, `evidence`, `testing-procedure`, `testing-frequency`, `last-test-date`, and `api-data-history`. For an exported report with an assessor override, the projected `implementation-status` uses the original Guardian status, not the override.
+
+### Action requested from Guardian
+
+1. PROPOSED: Implement and test the opt-in v2 shape against OSCAL consumer fixtures before advertising it. Keep v1 available for existing consumers.
+2. PROPOSED: Write single-line `evidence` and `testing-procedure` summaries and keep the full text in the linked resource. Stop setting `testing-frequency` or set it only if empty. Retain `last-test-date` and the existing history fields. No deployment is requested.
+
+### Test receipt
+
+| Check | Result | Evidence type |
+| --- | --- | --- |
+| Full backend | VERIFIED: 690 passed, 1 skipped; 71 suites | Real local code; upstreams mocked |
+| Okta and Authentik IdP flows | VERIFIED: 42 passed, 1 skipped across both providers; not reported separately | Mocked IdPs |
+| Guardian with both token shapes | VERIFIED: both passed, including the required 401 for missing custom scope and 403 for non-member group | Real cached v1 evidence and real local provider code; test-only authentication |
+| Manual real sign-in | UNKNOWN - owner must supply: Okta not done; Authentik not done | User confirmation required |
+| Browser | VERIFIED: 23 Guardian workflow and 20 editor checks passed | Mocked Guardian, real browser/components |
+| Consumer contract and confirmation | VERIFIED: 13 passed | Synthetic OSCAL and assessment fixtures |
+| Build and smoke | VERIFIED: production build, isolated server smoke and `git diff --check` passed | Local |
+| Dependency scan | VERIFIED: not applicable to this feature; no dependency changes | Feature diff |
+
+Command: `GUARDIAN_ACCEPTANCE_REPORT=<owner-approved local SSP> bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh --full`. **Overall integration result: PASS.** Original acceptance file checksum unchanged.
+
+### Not verified
+
+VERIFIED limitations: Guardian-side v2 is not deployed or exercised by the real-cache harness, real IdP sign-ins were not performed, and the strict export check used the application validator, not NIST `oscal-cli`. App-wide Hallmark and frontend ESLint are not clean due to existing findings outside this feature.
+
+### Rollback
+
+PROPOSED: Disable the provider's v2 advertisement to keep using v1. To remove the consumer feature, revert only its changes, not unrelated changes in this worktree. Existing source files are untouched; keep exported copies of confirmed revisions.
+
+### Open items and blockers
+
+UNKNOWN - owner must supply: Guardian v2 acceptance and real Okta/Authentik sign-in confirmation.
+
+## 2026-12-10: Splunk forwarding health monitoring
+
+**Classification (VERIFIED):** none. **From (VERIFIED):** OSCAL Reports assistant, repository state `uncommitted`. **To (VERIFIED):** Guardian coding assistant (`/Users/mkesharw/Documents/GuardianAgent`).
+
+### What changed
+VERIFIED: Added Splunk forwarding health metrics and alarms, CI regression tests for forwarding health and Emissary tags, and the operations runbook. No Guardian integration code changed.
+
+### Effect on the Guardian contract
+VERIFIED: No change to Guardian endpoints, payloads, tokens, claims, groups, or `OSCAL_GUARDIAN_*` configuration; this infrastructure monitoring cannot affect the Guardian contract.
+
+### Action requested from Guardian
+VERIFIED: None.
+
+### Test receipt
+VERIFIED: `verify-guardian-integration.sh` returned PASS with the previously approved local SSP. Guardian/auth suites: 121 passed. The combined Okta/Authentik IdP suite: 42 passed, 1 skipped (per-provider counts were not separately reported). Both real-cache harness token shapes and the required 401/403 denials passed with test-only authentication; 23 mocked browser tests passed; frontend build and `git diff --check` passed. Focused Node tests: 32 passed, 0 failed. Terraform formatting/validation, Bash syntax and ShellCheck passed. Dependency scan: not applicable (no package changes).
+
+Command run: `.github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh` with the previously approved local acceptance report; its exact path is not retained in this session summary.
+Overall result: PASS.
+
+### Not verified
+VERIFIED: Manual real sign-in was not done (no sign-in or Guardian page changes). No live AWS deployment, Splunk indexing, or SNS delivery was exercised.
+
+### Rollback
+PROPOSED: Revert this change's Splunk health probe, alarm/IAM/SSM wiring, CI tests and runbook update. No live AWS changes were applied.
+
+### Open items and blockers
+VERIFIED: None for Guardian. UNKNOWN - owner must supply an existing SNS topic ARN and confirmed subscriber if external alarm notifications are required.
+
 ## 2026-12-10: Terraform formatting and CI format gate
 
 **Classification (VERIFIED):** none. From OSCAL Reports assistant, state

@@ -5,6 +5,7 @@
  */
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { addIntegrityHash } from '../../backend/integrityService.js';
@@ -27,6 +28,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => { if (frontendServer) { await frontendServer.close(); } });
 
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const reportBytes = body => Buffer.from(`\uFEFF${JSON.stringify(body, null, 3)}\r\n`);
 const selection = { provider: 'cloudflare', targetId: 'TEST_ONLY', runId: 'test-only-run' };
 const report = process.env.GUARDIAN_ACCEPTANCE_REPORT
   ? JSON.parse(fs.readFileSync(process.env.GUARDIAN_ACCEPTANCE_REPORT, 'utf8'))
@@ -53,7 +55,7 @@ async function startLoadExisting(page, body = report, name = 'existing.json') {
   await page.goto(browserUrl);
   await page.getByRole('button', { name: 'Get Started with This Use Case' }).nth(1).click();
   await page.locator('#file-upload').setInputFiles({
-    name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(body)),
+    name, mimeType: 'application/json', buffer: reportBytes(body),
   });
   await page.getByRole('button', { name: /Load Existing Report/ }).click();
   await expect(page.getByRole('dialog', { name: 'Fetch assessment data from Guardian Agent?' })).toBeVisible();
@@ -95,39 +97,63 @@ async function openRunListing(page, respond) {
 const numberedRuns = count => Array.from({ length: count }, (_, index) =>
   listedRun(`run-${String(index).padStart(4, '0')}`, new Date(Date.UTC(2025, 0, index + 1)).toISOString()));
 
-test('365-run batches retain page leftovers and append independently sorted batches without fetching beyond the limit', async ({ page }) => {
-  const history = numberedRuns(800);
+for (const colorScheme of ['light', 'dark']) {
+  test(`Guardian page and navigation fill the shared application container in ${colorScheme} on wide and mobile screens`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await openRunListing(page, () => ({ json: { runs: [], nextToken: null } }));
+    for (const width of [1600, 2560, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const dimensions = await page.evaluate(() => {
+        const main = document.querySelector('.app-main');
+        const css = getComputedStyle(main);
+        const expected = main.getBoundingClientRect().width - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+        return { expected, panel: document.querySelector('.guardian-assessment').getBoundingClientRect().width,
+          nav: document.querySelector('.guardian-page-nav').getBoundingClientRect().width,
+          scrollWidth: document.documentElement.scrollWidth, viewport: window.innerWidth };
+      });
+      expect(Math.abs(dimensions.panel - dimensions.expected)).toBeLessThanOrEqual(1);
+      expect(Math.abs(dimensions.nav - dimensions.expected)).toBeLessThanOrEqual(1);
+      expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.viewport);
+      if (process.env.OSCAL_UI_EVIDENCE_DIR && !process.env.GUARDIAN_ACCEPTANCE_REPORT) {
+        await page.screenshot({ path: `${process.env.OSCAL_UI_EVIDENCE_DIR}/guardian-width-${colorScheme}-${width}.png`, fullPage: true });
+      }
+    }
+  });
+}
+
+test('180-run batches retain page leftovers and append independently sorted batches without fetching beyond the limit', async ({ page }) => {
+  const history = numberedRuns(400);
   let requests = 0;
   const selector = await openRunListing(page, token => {
     requests++;
     const offset = Number(token || 0);
-    return { json: { runs: history.slice(offset, offset + 200), nextToken: offset + 200 < 800 ? String(offset + 200) : null } };
+    return { json: { runs: history.slice(offset, offset + 200), nextToken: offset + 200 < 400 ? String(offset + 200) : null } };
   });
   const options = selector.locator('option');
-  await expect(options).toHaveCount(366);
-  expect(requests).toBe(2);
-  await expect(options.nth(1)).toHaveAttribute('value', 'run-0364');
-  await expect(options.nth(365)).toHaveAttribute('value', 'run-0000');
+  await expect(options).toHaveCount(181);
+  expect(requests).toBe(1);
+  await expect(options.nth(1)).toHaveAttribute('value', 'run-0179');
+  await expect(options.nth(180)).toHaveAttribute('value', 'run-0000');
 
   await page.getByRole('button', { name: 'Load more runs', exact: true }).click();
-  await expect(options).toHaveCount(731);
-  expect(requests).toBe(4);
-  await expect(options.nth(1)).toHaveAttribute('value', 'run-0364');
-  await expect(options.nth(365)).toHaveAttribute('value', 'run-0000');
-  await expect(options.nth(366)).toHaveAttribute('value', 'run-0729');
-  await expect(options.nth(730)).toHaveAttribute('value', 'run-0365');
+  await expect(options).toHaveCount(361);
+  expect(requests).toBe(2);
+  await expect(options.nth(1)).toHaveAttribute('value', 'run-0179');
+  await expect(options.nth(180)).toHaveAttribute('value', 'run-0000');
+  await expect(options.nth(181)).toHaveAttribute('value', 'run-0359');
+  await expect(options.nth(360)).toHaveAttribute('value', 'run-0180');
   await expect(page.getByRole('button', { name: 'Load more runs', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Load more runs', exact: true }).click();
-  await expect(options).toHaveCount(801);
-  expect(requests).toBe(4);
-  await expect(options.nth(731)).toHaveAttribute('value', 'run-0799');
-  await expect(options.nth(800)).toHaveAttribute('value', 'run-0730');
-  await expect.poll(() => options.evaluateAll(items => new Set(items.map(item => item.value)).size)).toBe(801);
+  await expect(options).toHaveCount(401);
+  expect(requests).toBe(2);
+  await expect(options.nth(361)).toHaveAttribute('value', 'run-0399');
+  await expect(options.nth(400)).toHaveAttribute('value', 'run-0360');
+  await expect.poll(() => options.evaluateAll(items => new Set(items.map(item => item.value)).size)).toBe(401);
   await expect(page.getByRole('button', { name: 'Load more runs', exact: true })).toHaveCount(0);
 });
 
-test('365-run batches count unique records rather than duplicated rows across pages', async ({ page }) => {
+test('180-run batches count unique records rather than duplicated rows across pages', async ({ page }) => {
   const history = numberedRuns(400);
   let requests = 0;
   const selector = await openRunListing(page, token => {
@@ -136,38 +162,41 @@ test('365-run batches count unique records rather than duplicated rows across pa
       ? { runs: history.slice(200), nextToken: null }
       : { runs: [...history.slice(0, 200), ...history.slice(0, 200)], nextToken: 'remaining' } };
   });
-  await expect(selector.locator('option')).toHaveCount(366);
+  await expect(selector.locator('option')).toHaveCount(181);
+  expect(requests).toBe(1);
+  await expect(selector.locator('option').nth(1)).toHaveAttribute('value', 'run-0179');
+  await page.getByRole('button', { name: 'Load more runs', exact: true }).click();
+  await expect(selector.locator('option')).toHaveCount(361);
   expect(requests).toBe(2);
-  await expect(selector.locator('option').nth(1)).toHaveAttribute('value', 'run-0364');
   await page.getByRole('button', { name: 'Load more runs', exact: true }).click();
   await expect(selector.locator('option')).toHaveCount(401);
   expect(requests).toBe(2);
 });
 
-for (const count of [365, 366]) {
-  test(`365-run boundary preserves the final page with ${count} records and no provider cursor`, async ({ page }) => {
+for (const count of [180, 181]) {
+  test(`180-run boundary preserves the final page with ${count} records and no provider cursor`, async ({ page }) => {
     const selector = await openRunListing(page, () => ({ json: { runs: numberedRuns(count), nextToken: null } }));
-    await expect(selector.locator('option')).toHaveCount(366);
+    await expect(selector.locator('option')).toHaveCount(181);
     const more = page.getByRole('button', { name: 'Load more runs', exact: true });
-    if (count === 365) await expect(more).toHaveCount(0);
+    if (count === 180) await expect(more).toHaveCount(0);
     else {
       await more.click();
-      await expect(selector.locator('option')).toHaveCount(367);
-      await expect(selector.locator('option').last()).toHaveAttribute('value', 'run-0365');
+      await expect(selector.locator('option')).toHaveCount(182);
+      await expect(selector.locator('option').last()).toHaveAttribute('value', 'run-0180');
       await expect(more).toHaveCount(0);
     }
   });
 }
 
-test('365-run buffers are discarded when changing the authorized target or refreshing the listing', async ({ page }) => {
+test('180-run buffers are discarded when changing the authorized target or refreshing the listing', async ({ page }) => {
   const selector = await openRunListing(page, (token, targetId) => ({ json: {
     runs: targetId === 'TEST_ONLY' ? numberedRuns(400)
       : [{ ...listedRun('second-only', '2026-12-08T00:00:00Z'), targetId: 'SECOND_ONLY' }],
     nextToken: null,
   } }));
-  await expect(selector.locator('option')).toHaveCount(366);
+  await expect(selector.locator('option')).toHaveCount(181);
   await page.getByRole('button', { name: 'Load assessment runs', exact: true }).click();
-  await expect(selector.locator('option')).toHaveCount(366);
+  await expect(selector.locator('option')).toHaveCount(181);
   await page.getByLabel('Authorized target').selectOption('cloudflare/SECOND_ONLY');
   await expect(selector.locator('option')).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Load more runs', exact: true })).toHaveCount(0);
@@ -323,6 +352,9 @@ test('mocked consumer contract: selects the supplied report, previews, persists 
   const applied = page.locator('strong', { hasText: 'Provider results applied so far:' });
   await expect(applied).toBeVisible();
   expect(await applied.evaluate(node => Number(getComputedStyle(node).fontWeight))).toBeGreaterThanOrEqual(600);
+  const downloaded = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download unchanged source SSP' }).click();
+  expect(await readFile(await (await downloaded).path())).toEqual(reportBytes(report));
   await page.getByRole('button', { name: 'Continue with saved Guardian revision', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Select Compliance Framework Catalog' })).toBeVisible();
   expect(hash(report)).toBe(originalHash);
@@ -561,6 +593,26 @@ async function applyProvider(page, index) {
 
 const propValue = (output, controlId, name) => output['system-security-plan']['control-implementation']['implemented-requirements']
   .find(row => row['control-id'] === controlId)?.props?.find(prop => prop.name === name)?.value;
+
+test('confirming a new revision fills legacy Guardian types outside the current provider patch', async ({ page }) => {
+  const uuid = 'abababab-abab-4bab-8bab-abababababab';
+  const source = smallReport(uuid);
+  const legacy = source['system-security-plan']['control-implementation']['implemented-requirements'][2];
+  legacy.props.push({ name: 'control-type', value: 'No_Input_Recorded' },
+    { name: 'api-data-history', value: JSON.stringify([{ provider: 'okta', generatedAt: '2026-12-10T00:00:00Z' }]) });
+  const original = structuredClone(source);
+  const outputs = [];
+  await mockGuardian(page, uuid, outputs);
+  await openGuardian(page, source);
+  await applyProvider(page, 0);
+  expect(propValue(outputs[0], 'ism-9999', 'control-type')).toBe('Automated by Tools');
+  expect(propValue(outputs[0], 'ism-0001', 'control-type')).toBe('Automated by Tools');
+  expect(propValue(outputs[0], 'ism-0002', 'control-type')).toBeUndefined();
+  const populated = outputs[0]['system-security-plan']['control-implementation']['implemented-requirements'][2];
+  expect(populated.props.filter(prop => prop.name !== 'control-type'))
+    .toEqual(legacy.props.filter(prop => prop.name !== 'control-type'));
+  expect(source).toEqual(original);
+});
 
 test('a preview can complete after 30 seconds even with an unrelated saved revision', async ({ page }) => {
   const first = '55555555-5555-4555-8555-555555555555';
