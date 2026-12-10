@@ -25,7 +25,7 @@ Open **http://localhost:3021**. Backend API: **http://localhost:3020**.
 - **Database (optional):** PostgreSQL or AWS RDS for storing custom/organisational fields. Configure in **Settings → Database**; export data is synced when enabled (see [docs/DATABASE_INTEGRATION.md](docs/DATABASE_INTEGRATION.md)).
 - **Branching:** `Development` (default) → `Quality` → `main` / `Prod`. **`Pre_Prod` retired.** See [docs/GIT_AND_RELEASE.md](docs/GIT_AND_RELEASE.md#branching-strategy).
 - **AWS (Terraform):** ALB, Green/Blue EC2 (ASG + EBS), S3 (`installer/` app snapshot, `config/` & `logs/` per role). Resources tagged (Project, Environment, Stack). See [terraform/README.md](terraform/README.md) and [docs/DEPLOYMENT_AND_OPERATIONS.md](docs/DEPLOYMENT_AND_OPERATIONS.md).
-- **EC2 / S3 deploy:** Application bits are **`s3://<logs-bucket>/installer/`** (not rsync from the laptop by default). **`./scripts/deploy-to-ec2.sh --update-s3`** uploads the repo to that prefix (with excludes for `.cursor`, `terraform/`, `docs/`, etc.); **`./scripts/deploy-to-ec2.sh`**, **`--blue`**, or **`--both`** only pull from S3 on the instances, run **`dnf upgrade -y`** or **`yum update -y`** first, then install/build/restart. AWS credentials for upload come from **Pass** (same entry shape as `terraform/run-with-aws-pass.sh`). Cron on instances: **`scripts/ec2_automation.sh`** (S3 backup; optional installer sync / OS updates via `ec2_automation.env`). Details: [docs/DEPLOYMENT_AND_OPERATIONS.md](docs/DEPLOYMENT_AND_OPERATIONS.md), [docs/DEPLOYMENT_AND_OPERATIONS.md](docs/DEPLOYMENT_AND_OPERATIONS.md#ec2-web-hosting-best-practices).
+- **EC2 / S3 deploy:** Application bits are **`s3://<logs-bucket>/installer/`** (not rsync from the laptop by default). **`./scripts/deploy-to-ec2.sh --update-s3`** uploads the repo to that prefix (with excludes for `.cursor`, `terraform/`, `docs/`, etc.); **`./scripts/deploy-to-ec2.sh`**, **`--blue`**, or **`--both`** only pull from S3 on the instances, run **`dnf upgrade -y`** or **`yum update -y`** first, then install/build/restart. AWS credentials for upload come from **Pass** (same entry shape as `terraform/run-with-aws-pass.sh`). Cron on instances: **`scripts/oscal-scheduled-maintenance.sh`** (S3 backup; optional installer sync / OS updates via `oscal-scheduled-maintenance.env`). Details: [docs/DEPLOYMENT_AND_OPERATIONS.md](docs/DEPLOYMENT_AND_OPERATIONS.md), [docs/DEPLOYMENT_AND_OPERATIONS.md](docs/DEPLOYMENT_AND_OPERATIONS.md#ec2-web-hosting-best-practices).
 
 ---
 
@@ -52,7 +52,7 @@ OSCAL_Reports/
 │       └── users.json.example
 ├── scripts/                 # Deploy, EC2 automation, SSH, debug
 │   ├── deploy-to-ec2.sh     # S3 installer/ + SSH deploy (Green/Blue; see header in script)
-│   ├── ec2_automation.sh    # Cron: S3 backup, optional installer pull / OS updates
+│   ├── oscal-scheduled-maintenance.sh    # Cron: S3 backup, optional installer pull / OS updates
 │   ├── ssh-ec2.sh           # SSH to Green or Blue via Terraform outputs
 │   ├── lib/                 # Shared helpers (e.g. Pass + Terraform paths)
 │   └── debug/               # e.g. alb-target-health.sh, EC2 diagnostics
@@ -115,4 +115,4 @@ MIT. See [LICENSE](LICENSE).
 
 ---
 
-**Version:** 2.1.4 (see root `package.json`) · **Last updated:** November 2026
+**Version:** 2.2.1 (see root `package.json`) · **Last updated:** December 2026

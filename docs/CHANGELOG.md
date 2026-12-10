@@ -2,6 +2,32 @@
 
 # Changelog
 
+## [2.2.1] - 2026-12-10
+
+### Changed
+- UI Improvemnts for testing evidence sections
+## [2.2.0] - 2026-12-09
+
+### Changed
+- UI Improvemnts code refactor
+- Rename the EC2 cron job `scripts/ec2_automation.sh` to `scripts/oscal-scheduled-maintenance.sh` (env, logs and state files follow). The next deploy replaces the old cron entry and removes the old script and env file on each instance.
+## [2.1.6] - 2026-12-09
+
+### Changed
+- Separate Guardian integration settings from AWS/Azure control-data gateways.
+- Combine update and analysis into one assessment scenario, preserving workflow navigation.
+- Persist ControlStack research guidance in workspace Copilot instructions.
+
+### Fixed
+- Preserve buffered and streaming Excel compatibility with the secured dependency tree.
+- Verify installed unzipper containment and ExcelJS ZIP-iteration patches at startup and during Docker builds.
+- Test large-report preservation independently of the size of the selected acceptance report.
+
+## [2.1.5] - 2026-12-09
+
+### Changed
+- Fixed known vulnerabilities.
+
 ## [2.1.4] - 2026-12-08
 
 ### Changed

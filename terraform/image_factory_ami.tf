@@ -22,7 +22,7 @@ locals {
     var.image_factory_amazon_linux_ami_us_east_1 != null ? { "us-east-1" = var.image_factory_amazon_linux_ami_us_east_1 } : {}
   )
   image_factory_ami_id_amazon_linux = lookup(local.image_factory_amazon_linux_by_region, var.aws_region, null)
-  image_factory_ami_id_static         = local.image_factory_ami_id_amazon_linux
+  image_factory_ami_id_static       = local.image_factory_ami_id_amazon_linux
 
   resolve_emr_ami_script = abspath("${path.module}/../../scripts/resolve-latest-emr-ami.sh")
 }
@@ -87,7 +87,7 @@ locals {
     try(data.external.image_factory_emr[0].result.ami_name, "") != ""
   ) ? data.external.image_factory_emr[0].result.ami_name : null
 
-  image_factory_ami_from_owner = length(data.aws_ami.image_factory) > 0 ? data.aws_ami.image_factory[0].id : null
+  image_factory_ami_from_owner  = length(data.aws_ami.image_factory) > 0 ? data.aws_ami.image_factory[0].id : null
   image_factory_name_from_owner = length(data.aws_ami.image_factory) > 0 ? data.aws_ami.image_factory[0].name : null
 
   image_factory_ami_id = var.use_image_factory_ami ? coalesce(

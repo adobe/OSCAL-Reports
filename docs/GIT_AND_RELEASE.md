@@ -658,7 +658,7 @@ All workflows run on **adobe/OSCAL-Reports** (`github.repository == 'adobe/OSCAL
 | Workflow | Purpose |
 |----------|---------|
 | `quality-gates.yml` | Backend unit tests, catalogue fetch, frontend build, npm audit on `Quality` |
-| `shell-validation.yml` | ShellCheck, hook syntax, ec2_automation tests |
+| `shell-validation.yml` | ShellCheck, hook syntax, oscal-scheduled-maintenance tests |
 | `adobe-preprod-validate.yml` | Quality/main/Prod: version vs tags, changelog, package consistency; auto-tag on `Quality` push |
 | `release.yml` | GitHub Release on version tags |
 | `codacy.yml` | Codacy + SARIF upload |

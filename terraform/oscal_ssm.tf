@@ -28,6 +28,7 @@ locals {
     ],
     local.oscal_ssm_bedrock_self_heal_lines,
     local.oscal_ssm_splunk_bootstrap_lines,
+    local.oscal_ssm_splunk_health_lines,
     var.oscal_splunk_uf_upgrade_enabled ? [
       "if command -v splunk >/dev/null 2>&1; then",
       "  UF_VER=\"$(splunk version 2>/dev/null | head -1 | tr -d '\\r' || true)\"",
@@ -98,5 +99,8 @@ resource "aws_ssm_association" "oscal_post_boot" {
     s3_key_prefix  = "ssm/oscal-post-boot/"
   }
 
-  depends_on = [aws_ssm_document.oscal_post_boot]
+  depends_on = [
+    aws_ssm_document.oscal_post_boot,
+    aws_iam_role_policy.oscal_splunk_metric_publish,
+  ]
 }

@@ -1,24 +1,40 @@
-# Shell validation for adobe/OSCAL-Reports (ShellCheck, hooks, pass-sync tests).
+# Shell validation for adobe/OSCAL-Reports (ShellCheck, hooks, Terraform fmt, pass-sync tests).
 #
-# Consolidated: one job runs ShellCheck + hooks + best-practices + dry-run (single checkout);
-# ec2_automation tests stay parallel on a second runner.
+# Consolidated: one job runs ShellCheck + hooks + best-practices + syntax (single checkout);
+# oscal-scheduled-maintenance tests stay parallel on a second runner.
+# Concept: Mukesh Kesharwani
+# Contact: mukesh.kesharwani@adobe.com
 name: Shell Script Validation
 
 on:
   pull_request:
     branches:
+      - Development
+      - Quality
       - Main
+      - Prod
     paths:
       - '**.sh'
       - '.github/workflows/**.yml'
       - '.githooks/**'
+      - '**.tf'
+      - '**.tfvars'
+      - 'terraform/**/*.tftpl'
+      - 'test_cases/scripts/**'
   push:
     branches:
+      - Development
+      - Quality
       - Main
+      - Prod
     paths:
       - '**.sh'
       - '.github/workflows/**.yml'
       - '.githooks/**'
+      - '**.tf'
+      - '**.tfvars'
+      - 'terraform/**/*.tftpl'
+      - 'test_cases/scripts/**'
 
 concurrency:
   group: shell-validation-${{ github.ref }}
@@ -26,7 +42,7 @@ concurrency:
 
 jobs:
   shell-gates:
-    name: ShellCheck, hooks, best practices, dry-run
+    name: ShellCheck, hooks, best practices, syntax
     runs-on: ubuntu-latest
     timeout-minutes: 10
     if: github.repository == 'adobe/OSCAL-Reports'
@@ -84,22 +100,37 @@ jobs:
             head -n 1 "$script" | grep -q "^#!" || echo "⚠️ no shebang: $script"
           done
 
-      - name: 🔍 Script dry-run (--help)
+      # --help is not a dry run: operator scripts may ignore it and modify infrastructure.
+      - name: 🔍 Shell syntax (no script execution)
         run: |
-          for script in $(find . -type f -name "*.sh" ! -path "*/node_modules/*" ! -path "*/.git/*"); do
-            [[ "$script" == *".githooks"* ]] || [[ "$script" == *"docker-entrypoint"* ]] && continue
-            (bash "$script" --help 2>&1 || true) | grep -qi "usage\|help\|options" || true
-          done
+          while IFS= read -r script; do
+            [ -n "$script" ] || continue
+            bash -n "$script"
+          done < shell_scripts.txt
+
+      - name: 🧱 Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.14.5"
+          terraform_wrapper: false
+
+      - name: 🔍 Terraform format
+        run: terraform fmt -check -recursive -diff terraform
 
       - name: 🧪 Deployment passive-wake and SSM transport tests
         run: |
+          node --test \
+            test_cases/scripts/operator-script-layout.test.mjs \
+            test_cases/scripts/alb-hsts.test.mjs \
+            test_cases/scripts/emissary-tags.test.mjs \
+            test_cases/scripts/splunk-forwarding-health.test.mjs
           bash scripts/ci/test-deploy-passive-wake.sh
           bash scripts/ci/test-deploy-ssm-transport.sh
           bash scripts/ci/test-deploy-constants-sync.sh
           bash scripts/ci/test-deploy-maintenance-readiness.sh
 
   ec2-automation-pass-sync-tests:
-    name: ec2_automation Pass / Secrets Manager sync tests
+    name: oscal-scheduled-maintenance Pass / Secrets Manager sync tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     if: github.repository == 'adobe/OSCAL-Reports'
@@ -124,8 +155,8 @@ jobs:
       - name: 📊 Generate summary
         run: |
           echo "## 🐚 Shell Script Validation Summary" >> $GITHUB_STEP_SUMMARY
-          echo "- Shell gates (ShellCheck + hooks + practices + dry-run): ${{ needs.shell-gates.result }}" >> $GITHUB_STEP_SUMMARY
-          echo "- ec2_automation Pass/Secrets sync tests: ${{ needs.ec2-automation-pass-sync-tests.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "- Shell gates (ShellCheck + hooks + practices + syntax): ${{ needs.shell-gates.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "- oscal-scheduled-maintenance Pass/Secrets sync tests: ${{ needs.ec2-automation-pass-sync-tests.result }}" >> $GITHUB_STEP_SUMMARY
           if [ "${{ needs.shell-gates.result }}" != "success" ]; then
             echo "❌ **Shell gates failed.**" >> $GITHUB_STEP_SUMMARY
           else

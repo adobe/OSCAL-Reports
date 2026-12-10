@@ -1,6 +1,8 @@
 /**
  * Copyright 2025 Adobe. All rights reserved.
  * Copyright (c) 2025 Mukesh Kesharwani
+ * Concept: Mukesh Kesharwani
+ * Contact: mukesh.kesharwani@adobe.com
  *
  * Licensed under the MIT License. See LICENSE file for details.
  */
@@ -26,6 +28,7 @@ export default [
         __dirname: 'readonly',
         __filename: 'readonly',
         Buffer: 'readonly',
+        URL: 'readonly',
         setTimeout: 'readonly',
         clearTimeout: 'readonly',
         setInterval: 'readonly',
@@ -52,6 +55,23 @@ export default [
       'curly': ['warn', 'all'],
       'no-var': 'warn',
       'prefer-const': 'warn'
+    }
+  },
+  {
+    files: ['**/*.cjs'],
+    languageOptions: { sourceType: 'commonjs' }
+  },
+  {
+    files: ['test_cases/e2e/**/*.mjs'],
+    languageOptions: {
+      globals: {
+        window: 'readonly',
+        document: 'readonly',
+        localStorage: 'readonly',
+        XMLHttpRequest: 'readonly',
+        getComputedStyle: 'readonly',
+        structuredClone: 'readonly'
+      }
     }
   }
 ];

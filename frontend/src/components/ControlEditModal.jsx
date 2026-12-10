@@ -8,10 +8,13 @@
  */
 import React, { useState, useEffect } from 'react';
 import ControlSuggestions from './ControlSuggestions';
+import GuardianControlEvidence from './GuardianControlEvidence.jsx';
+import ControlTypeOptions from './ControlTypeOptions.jsx';
+import { isGuardianControl } from '../services/guardianControlData.js';
 import { CONTROL_STATUSES } from '../constants/controlStatus.js';
 import './ControlEditModal.css';
 
-function ControlEditModal({ control, onClose, onSave, allControls = [], organizationName = 'Organization', databaseIntegrationEnabled = false, adobeTeamOptions = [] }) {
+function ControlEditModal({ control, onClose, onSave, allControls = [], organizationName = 'Organization', databaseIntegrationEnabled = false, adobeTeamOptions = [], oscalBackMatterResources }) {
   const [editedControl, setEditedControl] = useState(null);
   const [hasChanges, setHasChanges] = useState(false);
   const [activeTab, setActiveTab] = useState('implementation');
@@ -158,6 +161,7 @@ function ControlEditModal({ control, onClose, onSave, allControls = [], organiza
                   <select
                     value={editedControl.status || 'not-assessed'}
                     onChange={(e) => handleChange('status', e.target.value)}
+                    disabled={isGuardianControl(editedControl)}
                     className={`form-control status-select status-${editedControl.status || 'not-assessed'}`}
                   >
                     {CONTROL_STATUSES.map((s) => (
@@ -318,15 +322,14 @@ function ControlEditModal({ control, onClose, onSave, allControls = [], organiza
                     onChange={(e) => handleChange('controlType', e.target.value)}
                     className="form-control"
                   >
-                    <option value="">Select...</option>
-                    <option value="Policy">Policy</option>
-                    <option value="Process (Isolated Implementation by Human)">Process (Isolated Implementation by Human)</option>
-                    <option value="Orchestrated in Clusters or Pools by Tools">Orchestrated in Clusters or Pools by Tools</option>
-                    <option value="Automated by Tools">Automated by Tools</option>
+                    <ControlTypeOptions value={editedControl.controlType} />
                   </select>
                 </div>
 
-                {editedControl.controlType === 'Automated by Tools' ? (
+                {isGuardianControl(editedControl) ? (
+                  <GuardianControlEvidence control={editedControl} resources={oscalBackMatterResources}
+                    canOverride onChange={handleChange} />
+                ) : editedControl.controlType === 'Automated by Tools' ? (
                   <>
                     <div className="form-group">
                       <label>API URL for Real-time Data</label>

@@ -62,7 +62,7 @@ function InitialChoice({ onLoadExisting, onStartFresh, loading }) {
       reader.onload = async (e) => {
         try {
           const sspData = JSON.parse(e.target.result);
-          await onLoadExisting(sspData, file.name);
+          await onLoadExisting(sspData, file.name, file);
         } catch (err) {
           setError('Invalid JSON file. Please upload a valid OSCAL SSP file.');
         }
@@ -79,19 +79,19 @@ function InitialChoice({ onLoadExisting, onStartFresh, loading }) {
   return (
     <div className="initial-choice-container">
       <div className="initial-choice-header">
-        <p className="subtitle">Generate compliance documentation from OSCAL catalogs</p>
+        <h2>Generate compliance documentation from OSCAL catalogs</h2>
       </div>
 
       <div className="choice-cards">
         {/* Start New Report - First Card */}
         <div className="choice-card">
           <div className="choice-icon">✨</div>
-          <h2>Start New Report</h2>
+          <h3>Start New Report</h3>
           <p>Create a new compliance report from scratch</p>
 
           <div className="start-fresh-content">
             <div className="info-icon-large">📝</div>
-            <h3>Begin Your Compliance Journey</h3>
+            <h4>Begin Your Compliance Journey</h4>
             <p>Select an OSCAL catalog and document your system's security controls</p>
           </div>
 
@@ -118,7 +118,7 @@ function InitialChoice({ onLoadExisting, onStartFresh, loading }) {
         {/* Load Existing Report - Second Card */}
         <div className="choice-card">
           <div className="choice-icon">📂</div>
-          <h2>Load Existing Report</h2>
+          <h3>Load Existing Report</h3>
           <p>Continue working on an existing compliance report</p>
 
           <div
@@ -213,4 +213,3 @@ function InitialChoice({ onLoadExisting, onStartFresh, loading }) {
 }
 
 export default InitialChoice;
-

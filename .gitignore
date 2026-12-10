@@ -147,3 +147,6 @@ terraform/.terraform/
 terraform/*.tfstate
 terraform/*.tfstate.*
 terraform/*.zip
+
+# Local assistant rules and permission cache (Adobe Developer Toolkit)
+.claude/

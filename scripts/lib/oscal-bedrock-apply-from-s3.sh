@@ -3,7 +3,7 @@
 # Contact: mukesh.kesharwani@adobe.com
 #
 # Idempotent cross-account Bedrock apply from S3 manifest (installer/.oscal-bedrock-cross-account.json).
-# Used by first-boot user_data, ec2_automation cron, SSM post-boot, and optional manual runs on EC2.
+# Used by first-boot user_data, oscal-scheduled-maintenance cron, SSM post-boot, and optional manual runs on EC2.
 
 set -euo pipefail
 

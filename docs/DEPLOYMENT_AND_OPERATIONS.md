@@ -5,7 +5,7 @@ Contact: mukesh.kesharwani@adobe.com
 
 # OSCAL Report Generator — Deployment & Operations Guide
 
-**Last updated:** 2026-09-08
+**Last updated:** 2026-12-10
 **Maintainer:** Mukesh Kesharwani <mkesharw@adobe.com>
 **Version:** see [CHANGELOG.md](CHANGELOG.md)
 
@@ -42,6 +42,78 @@ Image Factory AMIs, Bedrock IAM/setup, EC2 Blue/Green hosting practices, and cos
 12. [Amazon Bedrock Integration – Step-by-Step AWS Setup](#amazon-bedrock-integration-step-by-step-aws-setup)
 13. [EC2 Web Hosting Best Practices](#ec2-web-hosting-best-practices)
 14. [💰 AWS EC2 Cost Estimate for OSCAL Report Generator + Ollama](#aws-ec2-cost-estimate-for-oscal-report-generator-ollama)
+15. [ALB HSTS rollout](#alb-hsts-rollout)
+
+---
+
+## ALB HSTS rollout
+
+The HTTPS listener in `terraform/alb.tf` inserts
+`Strict-Transport-Security: max-age=3600`. This is a staged, one-hour,
+host-only policy: neither `includeSubDomains` nor `preload` is enabled.
+The listener policy applies to every hostname served through that listener,
+including Green/Blue routing, without changing application responses or local HTTP development.
+It does not encrypt the separate ALB-to-EC2 HTTP hop.
+
+Normal `scripts/deploy-to-ec2.sh` runs also enforce this exact listener attribute
+before deploying instances, then verify the public HTTPS response after deployment
+and any optional Terraform apply. This closes the gap caused by
+`DEPLOY_TERRAFORM_APPLY=0`, which remains the default to avoid unrelated
+infrastructure changes. `--update-s3` remains upload-only and does not change the ALB.
+
+Before the next deployment:
+
+1. Refresh the approved Pass AWS credentials if STS reports an expired token.
+2. Ensure Terraform outputs `alb_arn`, `aws_region` and `alb_use_https=true`
+   identify the intended HTTPS ALB. The helper uses `alb_domain_url` when present.
+   For older saved states without that output, it discovers the default listener's
+   ACM certificate domain without an apply. Wildcard certificates cannot supply
+   a concrete hostname: configure `alb_domain_name` and refresh the domain output
+   through a separately reviewed Terraform apply in that case.
+   The ALB's generated DNS name is not a substitute for a certificate-covered hostname.
+3. Give the deployment operator `elasticloadbalancing:DescribeListeners`,
+   `elasticloadbalancing:DescribeListenerAttributes` and
+   `elasticloadbalancing:ModifyListenerAttributes` access scoped to the intended
+   resources where supported. Certificate-domain discovery also needs
+   `acm:DescribeCertificate`. The EC2 instance role needs no additional permissions.
+4. Ensure the deployment machine can reach the custom HTTPS domain through the
+   existing ALB ingress allow list. Certificate validation is mandatory; the new
+   check does not use `curl -k`.
+5. Run the normal deployment. No Terraform apply is required just to reconcile
+   HSTS on the existing listener. Fresh provisioning and later Terraform applies
+   declare the same policy. The script exits nonzero on discovery, permission,
+   read-back, TLS or public-header failures instead of reporting deployment success.
+   HTTP-only stacks must first provision HTTPS and a valid custom domain.
+
+Verify independently:
+
+```bash
+curl --silent --show-error --fail --dump-header - --output /dev/null \
+  https://oscal.amsgovcloud.com.au/
+```
+
+Expect exactly `Strict-Transport-Security: max-age=3600` (header names are
+case-insensitive). HSTS does not require opening port 80; the existing
+443-only ingress restrictions remain unchanged. Without preloading, a browser's
+first visit over HTTP is not protected by a policy it has not received yet.
+
+After confirming certificate renewal, supported clients and HTTPS availability,
+promote the policy in **both** `terraform/alb.tf` and `scripts/lib/alb-hsts.sh`,
+and update `test_cases/scripts/alb-hsts.test.mjs`. A typical progression is one
+day, one week, then one year. Longer lifetimes make HTTPS outages harder to
+recover from. Only add `includeSubDomains` after auditing descendants of each
+served hostname; it does not mean sibling hosts under the parent domain.
+Preload enrollment is a separate, explicitly approved commitment.
+
+**Rollback:** serve `max-age=0` over working HTTPS, updating Terraform and
+deployment enforcement together before the next deployment. Merely removing the
+header does not clear policies already cached by browsers. Clients must reconnect
+successfully over HTTPS to receive the reset; otherwise the last cached policy
+remains until it expires. HSTS makes certificate errors non-bypassable and rules
+out emergency HTTP fallback for clients with a cached policy.
+
+References: [AWS ALB header modification](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/enable-header-modification.html)
+and [MDN HSTS behavior](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security).
 
 ---
 
@@ -326,9 +398,9 @@ For **Terraform-provisioned** Green/Blue EC2 (ALB, ASG, S3, optional RDS), the s
 1. **Upload** a fresh app tree to **`s3://<environment-logs-bucket>/installer/`** (excludes `.cursor`, `terraform/`, large dev folders). From the repo root: `./scripts/deploy-to-ec2.sh --update-s3` (AWS credentials resolved on the operator laptop via `pass`, same pattern as `terraform/run-with-aws-pass.sh`; `pass` is a laptop-only deploy helper and is never used on the instances themselves).
 2. **Deploy on instances** (pull from S3, optional OS updates, install/build/restart): `./scripts/deploy-to-ec2.sh`, or **`--blue`** / **`--both`** for one or both roles.
 
-Cron on instances can run **`scripts/ec2_automation.sh`** (S3 config backup; optional installer sync / OS updates via `ec2_automation.env`). This path is distinct from **TrueNAS + Docker Hub** (`install_from_dockerhub.sh`) above.
+Cron on instances can run **`scripts/oscal-scheduled-maintenance.sh`** (S3 config backup; optional installer sync / OS updates via `oscal-scheduled-maintenance.env`). This path is distinct from **TrueNAS + Docker Hub** (`install_from_dockerhub.sh`) above.
 
-**References:** [AWS Terraform for OSCAL](#aws-terraform-for-oscal-ai-via-bedrock) below, [terraform/README.md](../terraform/README.md), header comments in `scripts/deploy-to-ec2.sh` and `scripts/ec2_automation.sh`.
+**References:** [AWS Terraform for OSCAL](#aws-terraform-for-oscal-ai-via-bedrock) below, [terraform/README.md](../terraform/README.md), header comments in `scripts/deploy-to-ec2.sh` and `scripts/oscal-scheduled-maintenance.sh`.
 
 ### Cron Setup (Monthly Updates)
 
@@ -666,8 +738,8 @@ This document describes how to provision the AWS architecture for the OSCAL Repo
 
 - **VPC** and public subnets (2 AZs)
 - **Application Load Balancer** (ALB) with HTTP (and optional HTTPS) listeners
-- **OSCAL Green** and **OSCAL Blue** each run as a **single-instance Auto Scaling Group** (Launch Template + ELB health checks) so a failed or terminated instance is replaced automatically. Both instances listen on the **same app port** (`oscal_app_port`, default **3020**). **Preferred instance:** Graviton **t4g.small** (default), then AMD **t3a.small**; set `instance_type` and `instance_architecture` in tfvars. With **direct run** (`run_oscal_via_docker = false`, default), optional **dedicated gp3 volumes** (`oscal_persistent_ebs_enabled = true`) are created per role, tagged for discovery, and mounted at **`/opt/oscal`** on boot (application tree and `/opt/oscal/data`); volumes are **not** deleted when the instance is replaced. **SSM** runs a periodic **Command** document on instances tagged `OSCAL_SSM_TARGET=true` (mount check, optional `aws s3 sync` from `oscal_ssm_release_s3_prefix` inside the logs bucket, `systemctl restart oscal-reporter` when the unit exists). **OS patching** uses **SSM Patch Manager** with staggered Blue/Green maintenance windows ([OS patching](#os-patching-ssm-patch-manager)). Config and users on the instance are backed up to **S3** via **ec2_automation** every 10 min. Set `run_oscal_via_docker = true` to use Docker/podman and the GHCR image instead (no extra data volumes; ASGs still provide replacement).
-- **S3** bucket for **logs**, **config**, and **users** (subfolders: `logs/`, `config/green/`, `config/blue/`, `users/`). ec2_automation backs up instance data to S3 so it is retained if instances are replaced.
+- **OSCAL Green** and **OSCAL Blue** each run as a **single-instance Auto Scaling Group** (Launch Template + ELB health checks) so a failed or terminated instance is replaced automatically. Both instances listen on the **same app port** (`oscal_app_port`, default **3020**). **Preferred instance:** Graviton **t4g.small** (default), then AMD **t3a.small**; set `instance_type` and `instance_architecture` in tfvars. With **direct run** (`run_oscal_via_docker = false`, default), optional **dedicated gp3 volumes** (`oscal_persistent_ebs_enabled = true`) are created per role, tagged for discovery, and mounted at **`/opt/oscal`** on boot (application tree and `/opt/oscal/data`); volumes are **not** deleted when the instance is replaced. **SSM** runs a periodic **Command** document on instances tagged `OSCAL_SSM_TARGET=true` (mount check, optional `aws s3 sync` from `oscal_ssm_release_s3_prefix` inside the logs bucket, `systemctl restart oscal-reporter` when the unit exists). **OS patching** uses **SSM Patch Manager** with staggered Blue/Green maintenance windows ([OS patching](#os-patching-ssm-patch-manager)). Config and users on the instance are backed up to **S3** via **oscal-scheduled-maintenance** every 10 min. Set `run_oscal_via_docker = true` to use Docker/podman and the GHCR image instead (no extra data volumes; ASGs still provide replacement).
+- **S3** bucket for **logs**, **config**, and **users** (subfolders: `logs/`, `config/green/`, `config/blue/`, `users/`). oscal-scheduled-maintenance backs up instance data to S3 so it is retained if instances are replaced.
 - **Optional RDS PostgreSQL** (`create_rds_postgres = true` in tfvars): RDS is placed in **dedicated private subnets** (no route to the internet gateway, `map_public_ip_on_launch = false`, **`publicly_accessible = false`**), so it has **no public IP** and is reachable only on **private addresses** inside the VPC. The RDS security group allows PostgreSQL **only** from the OSCAL EC2 security group; you may add **`rds_additional_ingress_ipv4_cidr_blocks`** for extra **internal** ranges (e.g. a bastion subnet), never `0.0.0.0/0`. OSCAL instances egress to PostgreSQL **only toward those private subnet CIDRs**, not the open internet. **IAM database authentication**, admin password in **Secrets Manager** (RDS-managed), app user `rds_iam_app_username` (default `oscal_app`). Green/Blue **user_data** bootstraps the IAM role and injects **systemd** `OSCAL_DATABASE_*`. The Node app uses `@aws-sdk/rds-signer` for tokens. **Tables** are created on first successful DB connection. **GUI:** Platform Settings → Database. **Cost:** RDS is billed separately; leave `create_rds_postgres = false` (default) if you use an external database. **`default_allowed_cidr_blocks`** still applies only to **ALB / SSH / direct app ports** (admin paths), not to exposing RDS on the public internet.
 - **Tagging:** All resources receive `Project`, `Environment`, `ManagedBy`, and `Stack` (plus any `common_tags`). Filter by `Stack = <project_name>` in any account to find or remove the stack. See [terraform/README.md](../terraform/README.md) for add/remove lifecycle.
 
@@ -786,7 +858,7 @@ By default (`run_oscal_via_docker = false`), EC2 instances:
 
 - Install **Node.js 24**.
 - When **`oscal_persistent_ebs_enabled`** is true (default), attach and mount **dedicated gp3 data volumes** at **`/opt/oscal`** (same path for app and data). When false or in Docker mode, only the root volume is used.
-- Store **config and users on EBS** at **/opt/oscal/data** (no S3 mount). **ec2_automation** (cron every 10 min) backs up config, users, and logs to S3 (`config/green/`, `config/blue/`, `logs/green/`, `logs/blue/`) so data is retained if instances are replaced (max 10 min loss).
+- Store **config and users on EBS** at **/opt/oscal/data** (no S3 mount). **oscal-scheduled-maintenance** (cron every 10 min) backs up config, users, and logs to S3 (`config/green/`, `config/blue/`, `logs/green/`, `logs/blue/`) so data is retained if instances are replaced (max 10 min loss).
 - Run the app via **systemd** (`oscal-reporter.service`) after code is deployed.
 
 To **deploy or update application code** after Terraform apply, use **`./scripts/deploy-to-ec2.sh`** from the repo root. The script publishes the reviewed repository snapshot to `s3://<bucket>/installer/` when requested, then uses **SSM Run Command** to sync/build/restart on EC2, run readiness/smoke checks, and collect deployment logs. No SSH private key is required for this deployment path. For interactive access, `scripts/ssh-ec2.sh` uses native SSM Session Manager without an SSH key; run instance diagnostics from that shell.
@@ -815,7 +887,7 @@ In `active_passive`, `run-with-aws-pass.sh plan` and `apply` attempt to wake a s
 
 **Release 1.7.22:** Safe deploy flags (`DEPLOY_CONFIG_S3_SKIP`, `DEPLOY_RDS_BOOTSTRAP_SKIP`), golden **`config/default/`** restore, laptop pass bundle **`PROD/OSCAL/AWS_SM`**. Before changing SSO secrets, publish or verify golden config: `./scripts/debug/publish-config-default-to-s3.sh --via-green`.
 
-**RDS bootstrap during deploy:** When Terraform defines RDS, `deploy-to-ec2.sh` runs `scripts/lib/rds-bootstrap-on-instance.sh` over SSH. If deploy appears stuck with no output after the script is copied, the instance was likely blocked on **`dnf install`** (package lock vs `ec2_automation` OS updates) or a long RDS wait loop. The script now skips `dnf` when tools exist and the bootstrap marker is present, logs each step with timestamps, caps `dnf`/`psql` waits, and uses a **600s** SSH timeout (`DEPLOY_RDS_BOOTSTRAP_TIMEOUT_SEC`). To skip on a routine code deploy: `DEPLOY_RDS_BOOTSTRAP_SKIP=1 ./scripts/deploy-to-ec2.sh --green`.
+**RDS bootstrap during deploy:** When Terraform defines RDS, `deploy-to-ec2.sh` runs `scripts/lib/rds-bootstrap-on-instance.sh` over SSH. If deploy appears stuck with no output after the script is copied, the instance was likely blocked on **`dnf install`** (package lock vs `oscal-scheduled-maintenance` OS updates) or a long RDS wait loop. The script now skips `dnf` when tools exist and the bootstrap marker is present, logs each step with timestamps, caps `dnf`/`psql` waits, and uses a **600s** SSH timeout (`DEPLOY_RDS_BOOTSTRAP_TIMEOUT_SEC`). To skip on a routine code deploy: `DEPLOY_RDS_BOOTSTRAP_SKIP=1 ./scripts/deploy-to-ec2.sh --green`.
 
 **Config/users during deploy:** By default deploy **does not force-overwrite** `/opt/oscal/data/config.json` from S3. Local EBS config is backed up to `s3://<bucket>/config/active/` before any optional pull; S3 is used only when files are missing or `DEPLOY_CONFIG_S3_FORCE=1`. Skip S3 config sync entirely on code-only deploys: `DEPLOY_CONFIG_S3_SKIP=1`. The SM migration script (`migrate-config-to-sm.mjs`) runs only when `DEPLOY_MIGRATE_CONFIG_SM=1` (not on every deploy). If local config is missing or smaller than 256 bytes after sync, deploy **automatically restores** from the golden prefix **`s3://<bucket>/config/default/`** (config.default) when that snapshot exists.
 
@@ -840,7 +912,7 @@ If SSO/Slack settings were lost and config.default is stale, run on the instance
 
 **Amazon Linux 2023 (Image Factory or native):** Use `SSH_USER=ec2-user ./scripts/deploy-to-ec2.sh`.
 
-The deploy script syncs the repo to `/opt/oscal/app` on both instances, runs `npm install` and frontend build, copies the build into `backend/public`, writes **ec2_automation.env** (S3 bucket and paths for backup), installs **ec2_automation** cron, and restarts `oscal-reporter.service`. With **persistent EBS** mounted at `/opt/oscal`, the same paths apply; data under `/opt/oscal/data` survives instance replacement. To deploy to one role only (IPs from Terraform via `run-with-aws-pass.sh`):
+The deploy script syncs the repo to `/opt/oscal/app` on both instances, runs `npm install` and frontend build, copies the build into `backend/public`, writes **oscal-scheduled-maintenance.env** (S3 bucket and paths for backup), installs **oscal-scheduled-maintenance** cron, and restarts `oscal-reporter.service`. With **persistent EBS** mounted at `/opt/oscal`, the same paths apply; data under `/opt/oscal/data` survives instance replacement. To deploy to one role only (IPs from Terraform via `run-with-aws-pass.sh`):
 
 ```bash
 export TERRAFORM_DIR=$PWD/terraform/envs/aws4403
@@ -848,24 +920,24 @@ export TERRAFORM_DIR=$PWD/terraform/envs/aws4403
 ./scripts/deploy-to-ec2.sh --blue-only "$(./terraform/run-with-aws-pass.sh output -raw oscal_blue_public_ip 2>/dev/null || ./terraform/run-with-aws-pass.sh output -raw oscal_blue_private_ip)"
 ```
 
-Config and users live on each instance at `/opt/oscal/data`; the deploy script does **not** sync them to S3 (ec2_automation performs backups every 10 min). To use **Docker on EC2** instead of direct run, set `run_oscal_via_docker = true` in `terraform.tfvars` and apply (default image: `ghcr.io/adobe/oscal-report-generator:latest`; override with `oscal_container_image`).
+Config and users live on each instance at `/opt/oscal/data`; the deploy script does **not** sync them to S3 (oscal-scheduled-maintenance performs backups every 10 min). To use **Docker on EC2** instead of direct run, set `run_oscal_via_docker = true` in `terraform.tfvars` and apply (default image: `ghcr.io/adobe/oscal-report-generator:latest`; override with `oscal_container_image`).
 
-##### S3 backup layout (ec2_automation)
+##### S3 backup layout (oscal-scheduled-maintenance)
 
-In the AWS S3 console, open your bucket → **`config`** or **`logs`** → **`green`** or **`blue`**. ec2_automation on each instance uploads:
+In the AWS S3 console, open your bucket → **`config`** or **`logs`** → **`green`** or **`blue`**. oscal-scheduled-maintenance on each instance uploads:
 - `config/green/config.json`, `config/green/users.json` (Green)
 - `config/blue/config.json`, `config/blue/users.json` (Blue)
 - `config/active/config.json`, `config/active/users.json` (shared newest-wins sync)
 - **`config/default/config.json`**, **`config/default/users.json`**, **`config/default/manifest.json`** — **golden restore point (config.default)**; publish with `publish-config-default-to-s3.sh` only (not cron)
 - `logs/green/`, `logs/blue/` (log files)
 
-Terraform creates folder placeholders; ec2_automation populates them. For new instances, ensure `/opt/oscal/data/config.json` and `users.json` exist (e.g. copy from backup or create from examples) before or after first deploy.
+Terraform creates folder placeholders; oscal-scheduled-maintenance populates them. For new instances, ensure `/opt/oscal/data/config.json` and `users.json` exist (e.g. copy from backup or create from examples) before or after first deploy.
 
 #### Migrating Terraform state from standalone `aws_instance` to ASG
 
 If your state still contains **`aws_instance.oscal_green` / `oscal_blue`** and **`aws_lb_target_group_attachment`** resources from an older layout, Terraform will want to **destroy** those and create ASGs, launch templates, volumes, and attachments. Before apply in a shared account:
 
-1. **Back up** `/opt/oscal` (or rely on S3 `config/` and `logs/` from ec2_automation) and note current instance IDs.
+1. **Back up** `/opt/oscal` (or rely on S3 `config/` and `logs/` from oscal-scheduled-maintenance) and note current instance IDs.
 2. **Remove old resources from state** (addresses must match `terraform state list`):
 
    ```bash
@@ -952,7 +1024,7 @@ In the console: **Fleet Manager** → instances **Online**; **Patch Manager** �
 | Green direct | From a host allowed by SGs: `curl -sS -o /dev/null -w "%{http_code}" "http://<green-ip>:3020/health"` |
 | Blue direct | `curl ... "http://<blue-ip>:3020/health"` |
 | App UI | Open ALB URL or green/blue hostnames in browser; exercise login and one report path. |
-| Logs | Instance: `journalctl -u oscal-reporter -n 50 --no-pager`; S3: `logs/green/` or `logs/blue/` after ec2_automation runs. |
+| Logs | Instance: `journalctl -u oscal-reporter -n 50 --no-pager`; S3: `logs/green/` or `logs/blue/` after oscal-scheduled-maintenance runs. |
 
 **Launch template note:** Instances launched from the template are tagged with **`Stack = project_name`** explicitly (required for Terraform outputs, SSM association targets, and **`ec2:AttachVolume`** IAM conditions). Provider **`default_tags`** alone do not propagate to LT-launched instances.
 
@@ -1318,6 +1390,33 @@ The Terraform template uses the **same** AMI resolution for Ollama as for Green/
 | Add Image Factory Amazon Linux | In `terraform.tfvars` set `image_factory_amazon_linux_ami_us_east_1 = "ami-xxxxxxxx"` (from Image Factory UI), or add entries in `terraform/image_factory_ami.tf` in `image_factory_amazon_linux_by_region`. Both Green/Blue and Ollama use it. |
 | Replace Ollama instance for new AMI | Legacy Ollama path only; current stacks use Bedrock (see [Amazon Bedrock Integration](#amazon-bedrock-integration-step-by-step-aws-setup)). |
 | Bucket naming | Lowercase; AMS prefix `ams-oscal-<account-id>` (e.g. `ams-oscal-442277170733`). Terraform lowercases the value. |
+
+### NotSendingSyslog / SSAAU-212 runbook
+
+The post-boot SSM association checks every 30 minutes for a recent `tcpout_connections`
+entry in the Universal Forwarder's `metrics.log` and for `sock_error = 104` entries in
+the preceding 30 minutes of `splunkd.log`. A metric value of `0` means the forwarding
+socket is not active or a recent connection reset was logged; `1` means the check is
+healthy. The metric confirms an open forwarding socket, not that the data was indexed.
+
+1. Check the `*-splunk-forwarding-green` or `*-splunk-forwarding-blue` CloudWatch alarm.
+   The alarm requires two consecutive 30-minute unhealthy periods. The configured
+   active role also alarms when its health metric is missing; the passive role's missing
+   data is ignored because its ASG can legitimately be scaled to zero.
+2. Review the latest SSM post-boot output under `ssm/oscal-post-boot/` in the logs bucket.
+   It records the active socket result and any recent errno 104 events.
+3. Verify `emissary=trusted` is present on both the OSCAL VPC and the public subnets in
+   Terraform and in AWS. After correcting a missing tag, allow up to 20 minutes for the
+   Adobe Emissary allowlist to propagate, then recheck forwarding.
+4. Confirm logs are arriving in the Syslog Verification and TATL dashboards. A healthy
+   local socket check alone does not confirm Splunk ingestion.
+5. To deliver notifications, set `oscal_splunk_alert_topic_arn` to an existing SNS topic
+   in the environment's Terraform variables. Ensure its topic policy permits CloudWatch
+   alarm delivery and at least one subscriber is confirmed. Without a topic ARN, the alarm
+   state remains visible in CloudWatch but no external notification is sent.
+6. If the connection remains unhealthy, use
+   [diagnose-splunk-uf-on-ec2.sh](../scripts/debug/diagnose-splunk-uf-on-ec2.sh) and
+   escalate through `#splunk-users` or the LOGREQ queue.
 
 ---
 
@@ -1876,7 +1975,7 @@ This document consolidates best practices evolved for hosting the OSCAL Report G
 2. [Service account and AWS Secrets Manager](#2-service-account-and-aws-secrets-manager)
 3. [Config and users: single canonical location](#3-config-and-users-single-canonical-location)
 4. [Deploy workflow](#4-deploy-workflow)
-5. [Cron and ec2_automation (Green vs Blue)](#5-cron-and-ec2_automation-green-vs-blue)
+5. [Cron and oscal-scheduled-maintenance (Green vs Blue)](#5-cron-and-oscal-scheduled-maintenance-green-vs-blue)
 6. [Blue/Green ports and health](#6-bluegreen-ports-and-health)
 7. [Troubleshooting](#7-troubleshooting)
 8. [Scripts reference](#8-scripts-reference)
@@ -1894,8 +1993,9 @@ Use a **strict layout** so config is never confused with app code:
 |------|--------|
 | `/opt/oscal/app` | **App code only** (repo sync via rsync). No `config/` or `config.json`/`users.json` here. |
 | `/opt/oscal/data` | **Canonical config and users** on EBS: `config.json`, `users.json`. Used by systemd via `CONFIG_PATH`/`USERS_PATH`. |
-| `/opt/oscal/scripts` | Automation and helpers: `ec2_automation.sh`, `ec2_automation.env`, `reactivate-admin.sh`, `consolidate-users.sh`, etc. |
-| `/opt/oscal/app/logs` | Application and ec2_automation logs. |
+| `/opt/oscal/scripts` | Automation and helpers: `oscal-scheduled-maintenance.sh`, `oscal-scheduled-maintenance.env`, `consolidate-users.sh`, etc. |
+| `/opt/oscal/scripts/debug` | Recovery and maintenance helpers, including `reactivate-admin.sh` and `sync-consolidation-script.sh`. |
+| `/opt/oscal/app/logs` | Application and oscal-scheduled-maintenance logs. |
 
 **Best practice:** The deploy script **excludes** the repo `config/` directory from rsync so `/opt/oscal/app/config` is never created. Config and users live **only** in `/opt/oscal/data`. Seeding comes from S3 (last backup) or from the repo `config/app/*.json` when local files are missing.
 
@@ -1920,7 +2020,7 @@ Use a **strict layout** so config is never confused with app code:
   `USERS_PATH=/opt/oscal/data/users.json`  
   (set in `oscal-reporter.service`.)
 - **Do not** place `config.json` or `users.json` under `/opt/oscal/app`; the deploy script removes any leftover `app/config` from older deploys.
-- **Backup:** `ec2_automation.sh` (when cron is enabled) backs up these files to S3 every 10 minutes (`config/green/`, `config/blue/`). On new or replaced instances, deploy restores from S3 first; if still missing, it seeds from the repo `config/app/config.json` and `config/app/users.json`.
+- **Backup:** `oscal-scheduled-maintenance.sh` (when cron is enabled) backs up these files to S3 every 10 minutes (`config/green/`, `config/blue/`). On new or replaced instances, deploy restores from S3 first; if still missing, it seeds from the repo `config/app/config.json` and `config/app/users.json`.
 
 ---
 
@@ -1938,7 +2038,7 @@ Use a **strict layout** so config is never confused with app code:
   - Ensures service account `svc_ams-oscal`.  
   - Creates `/opt/oscal/app`, `/opt/oscal/scripts`, `/opt/oscal/data`.  
   - Restores config/users from S3 if available; otherwise seeds from repo if missing.  
-  - Writes `ec2_automation.env` and installs/removes cron per role (see below).  
+  - Writes `oscal-scheduled-maintenance.env` and installs/removes cron per role (see below).
   - Rsyncs repo to `/opt/oscal/app` (excludes `config/`, `node_modules`, `.git`, etc.), runs `npm install` and frontend build, copies build into `backend/public`.  
   - Installs/updates `oscal-reporter.service` (Node, PORT, CONFIG_PATH, USERS_PATH, `OSCAL_SECRETS_MODE`, `OSCAL_SECRETS_MANAGER_ARN`).  
   - Migrates plaintext secrets to SM when needed; restarts the service and verifies `/health`.
@@ -1947,14 +2047,14 @@ Use a **strict layout** so config is never confused with app code:
 
 ---
 
-### 5. Cron and ec2_automation (Green vs Blue)
+### 5. Cron and oscal-scheduled-maintenance (Green vs Blue)
 
-- **ec2_automation.sh** backs up config, users, and logs to S3 and (optionally) syncs application code from **`s3://<bucket>/installer/`** (same prefix as `deploy-to-ec2.sh`), then `npm install` / frontend build / service restart. There is **no** scheduled Git pull; updates come from whatever was last uploaded to `installer/`.
+- **oscal-scheduled-maintenance.sh** backs up config, users, and logs to S3 and (optionally) syncs application code from **`s3://<bucket>/installer/`** (same prefix as `deploy-to-ec2.sh`), then `npm install` / frontend build / service restart. There is **no** scheduled Git pull; updates come from whatever was last uploaded to `installer/`.
 - **Green:** By default deploy installs a **cron** for user `svc_ams-oscal` every 10 minutes:  
-  `*/10 * * * * ... /opt/oscal/scripts/ec2_automation.sh ...`  
-  **`ENABLE_S3_INSTALLER_UPDATE` defaults to true** in deploy-generated `ec2_automation.env` (`DEPLOY_ENABLE_S3_INSTALLER_UPDATE` defaults to **1**). When enabled, a **counter** in `/opt/oscal/data/.ec2_automation_installer_cycle` advances each run; a full `aws s3 sync` from `installer/` runs only every **`S3_CODE_UPDATE_EVERY_N_CYCLES`** runs (default **100** → about **1000 minutes** at a 10-minute cron). Set **`DEPLOY_ENABLE_S3_INSTALLER_UPDATE=0`** when deploying (or `ENABLE_S3_INSTALLER_UPDATE=false` on the instance) to skip scheduled code sync while keeping S3 backup.
-- **Blue:** By default deploy installs the **same** cron on Blue (`DEPLOY_BLUE_AUTO_UPDATE` defaults to `1`) so S3 backup and optional installer sync run on both instances. Set **`DEPLOY_BLUE_AUTO_UPDATE=0`** when running deploy if you want Blue **manual-only** (no cron; deploy removes the ec2_automation line from Blue’s crontab).
-- **ec2_automation.env** (per instance):  
+  `*/10 * * * * ... /opt/oscal/scripts/oscal-scheduled-maintenance.sh ...`
+  **`ENABLE_S3_INSTALLER_UPDATE` defaults to true** in deploy-generated `oscal-scheduled-maintenance.env` (`DEPLOY_ENABLE_S3_INSTALLER_UPDATE` defaults to **1**). When enabled, a **counter** in `/opt/oscal/data/.scheduled_maintenance_installer_cycle` advances each run; a full `aws s3 sync` from `installer/` runs only every **`S3_CODE_UPDATE_EVERY_N_CYCLES`** runs (default **100** → about **1000 minutes** at a 10-minute cron). Set **`DEPLOY_ENABLE_S3_INSTALLER_UPDATE=0`** when deploying (or `ENABLE_S3_INSTALLER_UPDATE=false` on the instance) to skip scheduled code sync while keeping S3 backup.
+- **Blue:** By default deploy installs the **same** cron on Blue (`DEPLOY_BLUE_AUTO_UPDATE` defaults to `1`) so S3 backup and optional installer sync run on both instances. Set **`DEPLOY_BLUE_AUTO_UPDATE=0`** when running deploy if you want Blue **manual-only** (no cron; deploy removes the oscal-scheduled-maintenance line from Blue’s crontab).
+- **oscal-scheduled-maintenance.env** (per instance):
   `S3_BUCKET`, `S3_CONFIG_PREFIX`, `S3_LOGS_PREFIX`, `DEPLOYMENT_ROLE`, `AWS_DEFAULT_REGION`, `S3_INSTALLER_PREFIX` (usually `installer`), `S3_CODE_UPDATE_EVERY_N_CYCLES`, `ENABLE_S3_INSTALLER_UPDATE`, `S3_SYNC_CHOWN_USER` / `S3_SYNC_CHOWN_GROUP` (for `aws s3 sync` as `ec2-user`). App secrets are **not** synced by cron — the Node process uses AWS Secrets Manager directly.
   Deploy overwrites this file on each run.
 
@@ -1979,7 +2079,7 @@ Use a **strict layout** so config is never confused with app code:
 - **502 Bad Gateway / browser-specific Not Found:** Often ASG replaced an instance without a successful frontend build on the new target, or ALB browser User-Agent rules sent Safari/Edge to an unhealthy Blue. Check `./scripts/debug/alb-target-health.sh`; verify both targets healthy on `/health/ready`. Do not enable `alb_browser_user_agent_routing` on production.
 - **SSO missing after instance replacement:** Run `./scripts/deploy-to-ec2.sh --both` so systemd gets `OSCAL_SECRETS_MODE`, `OSCAL_SECRETS_MANAGER_ARN`, and `SESSION_SECRET` drop-in. Open an SSM shell with `./scripts/ssh-ec2.sh green` or `blue`, then use `scripts/debug/probe-sso-secrets.mjs` on the instance with the production service environment. Restore config from `config/default/` if EBS data was empty.
 - **Backup/restore verification:**  
-  On the instance: confirm `sudo crontab -u svc_ams-oscal -l` includes `ec2_automation.sh`, check `/opt/oscal/scripts/ec2_automation.env` for `S3_BUCKET`, and run `/opt/oscal/scripts/ec2_automation.sh` once and confirm S3 objects update under `config/<role>/`. For a **known-good rollback**, restore from `s3://<bucket>/config/default/` (config.default) — see **Golden config.default** under direct EC2 deploy above.
+  On the instance: confirm `sudo crontab -u svc_ams-oscal -l` includes `oscal-scheduled-maintenance.sh`, check `/opt/oscal/scripts/oscal-scheduled-maintenance.env` for `S3_BUCKET`, and run `/opt/oscal/scripts/oscal-scheduled-maintenance.sh` once and confirm S3 objects update under `config/<role>/`. For a **known-good rollback**, restore from `s3://<bucket>/config/default/` (config.default) — see **Golden config.default** under direct EC2 deploy above.
 - **Config wiped after deploy:**  
   `sudo bash /opt/oscal/scripts/debug/restore-config-from-s3-default.sh` on each instance, then verify `/health` and SSO login. Golden copy: `s3://<bucket>/config/default/`. Future code deploys: `DEPLOY_CONFIG_S3_SKIP=1 DEPLOY_RDS_BOOTSTRAP_SKIP=1 ./scripts/deploy-to-ec2.sh --both`.
 - **Pass vault on instances:**  
@@ -1996,7 +2096,7 @@ Use a **strict layout** so config is never confused with app code:
    `./terraform/run-with-aws-pass.sh plan -out=tfplan && ./terraform/run-with-aws-pass.sh apply tfplan`
 3. Optional: refresh golden config after verifying AI Test Connection:  
    `./scripts/debug/publish-config-default-to-s3.sh --via-green`
-4. New ASG instances self-apply via user_data, first-boot, `ec2_automation` cron (every 10 min), and optional SSM post-boot. Verify on instance (SSM):  
+4. New ASG instances self-apply via user_data, first-boot, `oscal-scheduled-maintenance` cron (every 10 min), and optional SSM post-boot. Verify on instance (SSM):
    `sudo cat /etc/systemd/system/oscal-reporter.service.d/51-oscal-bedrock-env.conf`  
    `curl -s http://127.0.0.1:3020/health/ready | jq .checks.bedrock`
 
@@ -2008,8 +2108,8 @@ Use a **strict layout** so config is never confused with app code:
 |--------|--------|
 | `scripts/deploy-to-ec2.sh` | Full deploy to Green/Blue: code, config seed, cron, systemd, `/health/ready` + smoke checks. |
 | `scripts/ci/post-deploy-smoke.sh` | Curl `/`, `/health/ready`, `/health`, optional SSO providers (use `ssh:IP` from laptop). |
-| `scripts/ec2_automation.sh` | Backup to S3; optional sync from `installer/` + build + restart (every N cron runs). Runs from cron on Green by default. |
-| `scripts/reactivate-admin.sh` | Reactivate admin user in `users.json`. Use repo path or pass path; works with `/opt/oscal/data/users.json`. |
+| `scripts/oscal-scheduled-maintenance.sh` | Backup to S3; optional sync from `installer/` + build + restart (every N cron runs). Runs from cron on Green by default. |
+| `scripts/debug/reactivate-admin.sh` | Reactivate admin user in `users.json`. Use repo path or pass path; works with `/opt/oscal/data/users.json`. |
 | `scripts/debug/probe-sso-secrets.mjs` | Probe SSO secret resolution on the instance with the production service environment (also used by the Terraform SSM document). |
 | `scripts/debug/alb-target-health.sh` | Print ALB Green/Blue target health via AWS CLI. |
 | `scripts/debug/backup-config-to-s3.sh` | On-instance backup of config/users to S3 (cron companion). Notes whether **config.default** exists. |

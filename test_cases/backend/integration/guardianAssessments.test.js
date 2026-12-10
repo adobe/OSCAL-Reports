@@ -200,8 +200,13 @@ describe('consumer assessment and stateless preview validation', () => {
     expect(await reliable({ truncated: false, errorCount: 2 })).toBe(false);
     expect(await reliable({ truncated: false, zonesScanned: 8, zonesTotal: 9 })).toBe(false);
   });
-  it('preserves every source control and narrative, including the user acceptance report when supplied', async () => {
+  it.each(['selected source', 'large source'])('preserves every source control and narrative (%s)', async mode => {
     const source = sourceReport();
+    if (mode === 'large source') {
+      source['system-security-plan']['control-implementation'].description =
+        'Large-report regression narrative. '.repeat(170000);
+      expect(Buffer.byteLength(JSON.stringify(source))).toBeGreaterThan(5 * 1024 * 1024);
+    }
     const original = JSON.stringify(source);
     const ssp = structuredClone(source);
     const rows = ssp['system-security-plan']['control-implementation']['implemented-requirements'];
@@ -213,11 +218,8 @@ describe('consumer assessment and stateless preview validation', () => {
       changes: [{ controlId: rows[0]['control-id'], before, after: rows[0].props }] };
     expect(await validateGuardianPreview(body, source, body.assessmentHash)).toBe(body);
     expect(JSON.stringify(source)).toBe(original);
-    if (process.env.GUARDIAN_ACCEPTANCE_REPORT) {
-      expect(rows.length).toBeGreaterThan(0);
-      expect(rows).toHaveLength(source['system-security-plan']['control-implementation']['implemented-requirements'].length);
-      expect(Buffer.byteLength(original)).toBeGreaterThan(5 * 1024 * 1024 - 100000);
-    }
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows).toHaveLength(source['system-security-plan']['control-implementation']['implemented-requirements'].length);
     rows[0].description = 'Unauthorized narrative replacement';
     await expect(validateGuardianPreview({ ...body, outputHash: await sha256Json(ssp) }, source, body.assessmentHash))
       .rejects.toThrow('narrative');
@@ -235,7 +237,7 @@ describe('consumer assessment and stateless preview validation', () => {
     const projectedOutput = structuredClone(projection);
     const row = projectedOutput['system-security-plan']['control-implementation']['implemented-requirements'][0];
     const before = structuredClone(row.props || []);
-    row.props = [...before, { name: 'guardian-test-only', value: 'test-only-patch' }];
+    row.props = [...before.filter(prop => prop.name !== 'evidence'), { name: 'evidence', value: 'test-only-patch' }];
     projectedOutput['system-security-plan'].metadata['last-modified'] = '2026-11-10T00:00:00Z';
     const body = { contractVersion: '1', inputHash: await sha256Json(projection), outputHash: await sha256Json(projectedOutput),
       assessmentHash: 'a'.repeat(64), updated: 1,
@@ -247,6 +249,7 @@ describe('consumer assessment and stateless preview validation', () => {
     const newRows = result.ssp['system-security-plan']['control-implementation']['implemented-requirements'];
     expect(newRows).toHaveLength(sourceRows.length);
     expect(newRows[0].description).toBe(sourceRows[0].description);
+    expect(newRows[0].props).toContainEqual({ name: 'evidence', value: 'test-only-patch' });
     expect(newRows.slice(1)).toEqual(sourceRows.slice(1));
     await expect(validateGuardianPatch({ ...body, changes: [{ ...body.changes[0], before: [] }] },
       source, assessment, body.assessmentHash)).rejects.toThrow('unreviewed');

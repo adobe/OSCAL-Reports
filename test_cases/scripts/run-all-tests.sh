@@ -17,7 +17,7 @@
 # - Deployment validation (optional)
 #
 # Usage: ./test_cases/scripts/run-all-tests.sh [--skip-deployment] [--skip-catalogue-fetch] [--ec2-pass-sync-only]
-#   --ec2-pass-sync-only  Run only mocked ec2_automation Pass ↔ Secrets Manager sync tests (for CI); exits 0/1.
+#   --ec2-pass-sync-only  Run only mocked oscal-scheduled-maintenance Pass ↔ Secrets Manager sync tests (for CI); exits 0/1.
 #   --skip-catalogue-fetch  Skip live OSCAL catalogue URL fetches (faster local runs; not for release sign-off).
 #
 # Version: 1.6.5
@@ -615,7 +615,7 @@ main() {
     run_catalogue_fetch_tests || true
     run_e2e_tests || true
     run_security_validation || true
-    run_check "ec2_automation Pass ↔ Secrets Manager sync" \
+    run_check "oscal-scheduled-maintenance Pass ↔ Secrets Manager sync" \
         run_ec2_automation_pass_sync_tests
     check_version_consistency || true
     check_documentation_structure || true
@@ -682,7 +682,7 @@ main() {
 
 
 ###############################################################################
-# ec2_automation Pass ↔ Secrets Manager sync (mocked; heredoc below)
+# oscal-scheduled-maintenance Pass ↔ Secrets Manager sync (mocked; heredoc below)
 ###############################################################################
 
 get_pass_sync_embedded_script() {
@@ -1130,7 +1130,7 @@ if [ "$EC2_PASS_SYNC_ONLY" = true ]; then
         echo "missing scripts/lib/ec2-automation-pass-sync.sh"
         exit 1
     fi
-    print_section "ec2_automation Pass ↔ Secrets Manager sync (--ec2-pass-sync-only)"
+    print_section "oscal-scheduled-maintenance Pass ↔ Secrets Manager sync (--ec2-pass-sync-only)"
     run_ec2_automation_pass_sync_tests
     exit $?
 fi

@@ -47,7 +47,7 @@ describe('deployment Node runtime gate', () => {
 
   test.each([
     'scripts/deploy-to-ec2.sh',
-    'scripts/ec2_automation.sh',
+    'scripts/oscal-scheduled-maintenance.sh',
     'terraform/templates/oscal-first-boot-install.sh.tftpl'
   ])('%s rejects an installed unsupported runtime before npm install', file => {
     const source = readFileSync(path.join(ROOT, file), 'utf8');

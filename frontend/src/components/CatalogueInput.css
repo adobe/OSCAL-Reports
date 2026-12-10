@@ -52,21 +52,6 @@
   font-size: 0.9rem;
 }
 
-.form-control {
-  width: 100%;
-  padding: 0.6rem 0.85rem;
-  border: 2px solid var(--border);
-  border-radius: 8px;
-  font-size: 0.95rem;
-  transition: all 0.2s;
-}
-
-.form-control:focus {
-  outline: none;
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(237, 28, 36, 0.1);
-}
-
 .btn-large {
   width: 100%;
   padding: 0.85rem;
@@ -256,4 +241,3 @@
     grid-template-columns: 1fr;
   }
 }
-

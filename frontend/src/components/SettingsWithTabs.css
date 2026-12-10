@@ -1,6 +1,8 @@
 /**
  * Copyright 2025 Adobe. All rights reserved.
  * Copyright (c) 2025 Mukesh Kesharwani
+ * Concept: Mukesh Kesharwani
+ * Contact: mukesh.kesharwani@adobe.com
  *
  * Licensed under the MIT License. See LICENSE file for details.
  */
@@ -17,9 +19,9 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1.5rem 2rem;
-  background: linear-gradient(135deg, #ED1C24 0%, #2C2C2C 100%);
-  color: white;
+  padding: 1rem var(--gutter);
+  background: var(--surface-elevated);
+  color: var(--text-primary);
 }
 
 .settings-tabs-header h2 {
@@ -28,9 +30,9 @@
 }
 
 .settings-close-btn {
-  background: rgba(255, 255, 255, 0.2);
-  border: none;
-  color: white;
+  background: var(--surface-panel);
+  border: 1px solid var(--border-control);
+  color: var(--text-primary);
   font-size: 1.5rem;
   width: 36px;
   height: 36px;
@@ -40,24 +42,24 @@
 }
 
 .settings-close-btn:hover {
-  background: rgba(255, 255, 255, 0.3);
-  transform: rotate(90deg);
+  background: var(--surface-subtle);
 }
 
 .settings-tabs-nav {
   display: flex;
-  background: #f8f9fa;
-  border-bottom: 2px solid #e0e0e0;
+  background: var(--surface-subtle);
+  border-bottom: 2px solid var(--border-divider);
+  flex-wrap: wrap;
   padding: 0;
 }
 
 .settings-tab-btn {
-  padding: 1rem 2rem;
+  padding: .625rem .875rem;
   background: none;
   border: none;
-  font-size: 1rem;
+  font-size: .875rem;
   font-weight: 600;
-  color: #666;
+  color: var(--text-secondary);
   cursor: pointer;
   border-bottom: 3px solid transparent;
   transition: all 0.3s ease;
@@ -65,14 +67,14 @@
 }
 
 .settings-tab-btn:hover {
-  color: #ED1C24;
-  background: rgba(237, 28, 36, 0.05);
+  color: var(--text-primary);
+  background: var(--surface-panel);
 }
 
 .settings-tab-btn.active {
-  color: #ED1C24;
-  border-bottom-color: #ED1C24;
-  background: var(--surface-card);
+  color: var(--selection-fg);
+  border-bottom-color: var(--selection-fg);
+  background: var(--selection-bg);
 }
 
 .settings-tabs-content {
@@ -81,74 +83,16 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
+  background: var(--surface-panel);
+  position: relative;
 }
 
-/* Ensure SSO Integration displays properly when embedded */
-.settings-tabs-content > .sso-integration-container {
-  display: flex !important;
-  flex-direction: column !important;
-  height: 100% !important;
-  min-height: 500px !important;
-  background: var(--surface-card) !important;
-}
-
-.settings-tabs-content > .sso-integration-container > .sso-content {
-  flex: 1 !important;
-  overflow-y: auto !important;
-  min-height: 0 !important;
-  display: block !important;
-}
-
-/* Override SSO Integration styles when embedded */
-.settings-tabs-content .sso-integration-container {
-  box-shadow: none;
-  border-radius: 0;
-  max-height: none;
-  height: 100%;
-  min-height: 500px;
-  display: flex !important;
-  flex-direction: column !important;
-}
-
-.settings-tabs-content .sso-header {
-  display: none !important;
-}
-
-.settings-tabs-content .sso-subtitle {
-  padding: 1.5rem 2rem;
-  border-radius: 0;
-  display: block !important;
-}
-
-.settings-tabs-content .sso-tabs {
-  display: flex !important;
-}
-
-.settings-tabs-content .sso-content {
-  flex: 1 !important;
-  display: block !important;
-  visibility: visible !important;
-  opacity: 1 !important;
-  min-height: 300px !important;
-}
-
-.settings-tabs-content .sso-footer {
-  border-radius: 0;
-  display: flex !important;
-}
-
-/* Ensure Messaging Configuration displays properly when embedded */
-.settings-tabs-content .messaging-config-container.embedded {
-  padding: 1.5rem;
-  height: 100%;
-  overflow-y: auto;
-  display: block !important;
-  visibility: visible !important;
-  opacity: 1 !important;
-}
-
-.settings-tabs-content .messaging-config-container.embedded .messaging-config-header {
-  display: none;
+.settings-tab-panel {
+  width: 100%;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 /* Responsive design */
@@ -166,4 +110,3 @@
     font-size: 0.9rem;
   }
 }
-

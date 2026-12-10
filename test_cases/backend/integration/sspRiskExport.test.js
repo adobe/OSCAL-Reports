@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { extractControlsFromSSP } from '../../../backend/sspComparisonV3.js';
+import { validateWithSchema } from '../../../backend/oscalValidatorAJV.js';
 import { riskSsp, justification } from '../fixtures/riskSsp.js';
 
 let child;
@@ -145,6 +146,58 @@ test.each([
   expect(extractControlsFromSSP(exported)[0]).toMatchObject({
     justification: expected, evidence: expected, testingProcedure: expected,
   });
-  const logs = (await readFile(stderrPath, 'utf8')).slice(logStart);
-  expect(logs.match(/String has whitespace after trim\(\)|String still has whitespace issues|Keeping content despite pattern mismatch/g) || []).toHaveLength(0);
-});
+    const logs = (await readFile(stderrPath, 'utf8')).slice(logStart);
+    expect(logs.match(/String has whitespace after trim\(\)|String still has whitespace issues|Keeping content despite pattern mismatch/g) || []).toHaveLength(0);
+  });
+
+  test('Guardian report round-trips evidence, override, and linked resources through strict OSCAL export', async () => {
+    const source = riskSsp();
+    const ssp = source['system-security-plan'];
+    const id = '00000000-0000-4000-8000-000000000001';
+    const resourceId = '00000000-0000-4000-8000-000000000002';
+    const row = ssp['control-implementation']['implemented-requirements'][0];
+    row.uuid = id;
+    row.links = [{ href: `#${resourceId}`, rel: 'evidence' }];
+    row.description = 'Implementation narrative\n\nSecond paragraph.';
+    row.remarks = 'Reviewer notes';
+    row.class = 'synthetic-class';
+    row.params = [{ id: 'synthetic-param', values: ['value'] }];
+    row.parts = [{ name: 'statement', prose: 'Original statement.' }];
+    const resources = [{ uuid: resourceId, description: 'First line\nSecond line' }];
+    ssp['back-matter'] = { resources };
+    row.props.find(prop => prop.name === 'evidence').value = 'First line\nSecond line';
+    row.props.push(
+      { name: 'testing-objective', value: 'Manual first | Manual second' },
+      { name: 'api-data-history', value: '[{"provider":"okta","generatedAt":"2026-12-10T00:00:00Z"}]' },
+      { name: 'testing-frequency-source', value: 'assessor' },
+      {
+        name: 'assessor-status-override',
+        ns: 'https://oscal-report-generator.adobe.com/ns/oscal-reports',
+        value: 'partially-effective',
+      },
+    );
+    const prepared = await post('/api/prepare-ssp-export', { existingSSP: source });
+    const exported = await post('/api/generate-ssp', prepared);
+    const result = exported['system-security-plan'];
+    const exportedRow = result['control-implementation']['implemented-requirements'][0];
+    expect(exportedRow.uuid).toBe(id);
+    expect(exportedRow.links).toEqual(row.links);
+    expect(result['back-matter'].resources).toEqual(resources);
+    expect(exportedRow.props).toEqual(expect.arrayContaining([
+      { name: 'implementation-status', value: 'partially-effective' },
+      { name: 'assessor-status-override', value: 'partially-effective' },
+      { name: 'testing-frequency-source', value: 'assessor' },
+      { name: 'evidence', value: 'First line | Second line' },
+    ]));
+    expect(extractControlsFromSSP(exported)[0]).toMatchObject({
+      status: 'partially-effective',
+      guardianStatus: 'ineffective',
+      testingObjective: 'Manual first\nManual second',
+      implementation: row.description,
+      remarks: row.remarks,
+    });
+    expect((await post('/api/prepare-ssp-export', { existingSSP: exported })).controls[0]).toMatchObject({
+      class: row.class, params: row.params, parts: row.parts,
+    });
+    expect(await validateWithSchema(exported, 'ssp', false)).toMatchObject({ valid: true, mode: 'strict' });
+  });

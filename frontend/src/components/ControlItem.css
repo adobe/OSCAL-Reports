@@ -8,7 +8,7 @@
   background: var(--surface-card);
   border: 2px solid var(--border);
   border-radius: 8px;
-  transition: all 0.2s;
+  transition: border-color 0.2s, box-shadow 0.2s;
   width: 100%;
   box-sizing: border-box;
 }
@@ -95,22 +95,22 @@
 
 .status-not-assessed {
   background: #C084FC;
-  color: #1F2937;
+  color: var(--text-primary);
 }
 
 .status-effective {
   background: #86EFAC;
-  color: #1F2937;
+  color: var(--text-primary);
 }
 
 .status-alternate-control {
   background: #BBF7D0;
-  color: #1F2937;
+  color: var(--text-primary);
 }
 
 .status-ineffective {
   background: #FECACA;
-  color: #1F2937;
+  color: var(--text-primary);
 }
 
 .status-no-visibility {
@@ -120,12 +120,12 @@
 
 .status-not-implemented {
   background: #FCA5A5;
-  color: #1F2937;
+  color: var(--text-primary);
 }
 
 .status-not-applicable {
   background: #D1D5DB;
-  color: #1F2937;
+  color: var(--text-primary);
 }
 
 .expand-btn {
@@ -342,7 +342,7 @@
 .api-history-date {
   font-size: 13px;
   font-weight: 600;
-  color: #333;
+  color: var(--text-primary);
 }
 
 .api-history-status {
@@ -350,12 +350,12 @@
   font-weight: 600;
   padding: 4px 8px;
   border-radius: 4px;
-  background: #f0f0f0;
+  background: var(--surface-subtle);
 }
 
 .api-history-data {
-  background: #f9f9f9;
-  border: 1px solid #e8e8e8;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-divider);
   border-radius: 4px;
   padding: 8px;
   max-height: 200px;
@@ -366,7 +366,7 @@
   margin: 0;
   font-size: 11px;
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-  color: #333;
+  color: var(--text-primary);
   white-space: pre-wrap;
   word-wrap: break-word;
 }
@@ -450,9 +450,9 @@
 }
 
 .status-select.status-no-visibility {
-  background-color: #f9fafb;
+  background-color: var(--surface-subtle);
   border-color: #9ca3af;
-  color: #374151;
+  color: var(--text-secondary);
 }
 
 .status-select.status-not-implemented {
@@ -462,14 +462,7 @@
 }
 
 .status-select.status-not-applicable {
-  background-color: #f3f4f6;
+  background-color: var(--surface-subtle);
   border-color: #4b5563;
-  color: #1f2937;
+  color: var(--text-primary);
 }
-
-.status-select:focus {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-  transform: scale(1.01);
-}
-

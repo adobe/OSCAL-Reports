@@ -11,7 +11,7 @@
 # Use --update-s3 to upload this repo to installer/ (same excludes as legacy rsync), then exit without SSH. Also writes
 # s3://<bucket>/installer/.oscal-bedrock-cross-account.json when cross-account Bedrock is configured in Terraform.
 # pulls that snapshot into /opt/oscal/app, npm install/build, copies scripts from the synced tree to /opt/oscal/scripts, restarts oscal-reporter.
-# Config and users live on EBS at /opt/oscal/data; ec2_automation backs up to S3 every 10 min (no S3 mount). Golden restore: s3://<bucket>/config/default/ (config.default) via publish-config-default-to-s3.sh / restore-config-from-s3-default.sh. logs/ in the bucket is for
+# Config and users live on EBS at /opt/oscal/data; oscal-scheduled-maintenance backs up to S3 every 10 min (no S3 mount). Golden restore: s3://<bucket>/config/default/ (config.default) via publish-config-default-to-s3.sh / restore-config-from-s3-default.sh. logs/ in the bucket is for
 # runtime log backup (logs/green, logs/blue), not application code—installer/ holds deployable bits.
 # Reliability: On each instance, ec2-user runs aws s3 sync; files previously owned by svc_ams-oscal could not be overwritten without
 # chown ec2-user:oscal on /opt/oscal/app first (see INSTALLERSYNC). active_passive default: passive-first both
@@ -38,7 +38,7 @@
 #   AWS_PASS_ENTRY=AWS/AMS_4403-STG ./scripts/deploy-to-ec2.sh --both
 #
 # Green and Blue EC2 instances use the same app port (OSCAL_APP_PORT, default 3020). Config/users are shared via s3://<bucket>/config/active/ (newest among active/green/blue wins).
-# DEPLOYMENT_ROLE in ec2_automation.env distinguishes green vs blue for logs and deploy targeting only.
+# DEPLOYMENT_ROLE in oscal-scheduled-maintenance.env distinguishes green vs blue for logs and deploy targeting only.
 #
 # Terraform: All terraform commands (output, apply) use terraform/run-with-aws-pass.sh.
 #
@@ -48,12 +48,12 @@
 #   SSM_COMMAND_TIMEOUT_SEC  Maximum SSM Run Command execution time (default 3600)
 #   SSM_COMMAND_WAIT_TIMEOUT_SEC Maximum time to wait for SSM result (default 3600)
 #   TERRAFORM_DIR        Terraform env dir (default: terraform/envs/aws4403). Override if your state lives elsewhere.
-#   DEPLOY_BLUE_AUTO_UPDATE  Default 1: Blue gets the same ec2_automation cron as Green (S3 backup + Pass/SM sync + optional S3 installer sync). Set 0 for Blue manual-only (no cron).
-#   DEPLOY_ENABLE_S3_INSTALLER_UPDATE  Default 1: ec2_automation.env gets ENABLE_S3_INSTALLER_UPDATE=true so cron can sync app from s3://<bucket>/installer/ every S3_CODE_UPDATE_EVERY_N_CYCLES runs (default 100 ≈ 1000 min). Set 0 to disable scheduled code sync (S3 backup still runs).
-#   PASS_SECRETS_SYNC_MIN_INTERVAL_SECONDS  Optional; default 21600 (4 runs/day) written to ec2_automation.env.
-#   S3_CODE_UPDATE_EVERY_N_CYCLES  Optional; default 100 written to ec2_automation.env (installer sync every N ec2_automation cron runs).
-#   DEPLOY_ENABLE_OS_PACKAGE_UPDATE  Set to 1 so ec2_automation.env gets ENABLE_OS_PACKAGE_UPDATE=true (dnf upgrade -y or yum update -y from configured repos, throttled). Default 0.
-#   OS_PACKAGE_UPDATE_EVERY_N_CYCLES  Optional; default 144 written to ec2_automation.env (OS update at most once per N cron runs ≈ 24h at 10-min cron).
+#   DEPLOY_BLUE_AUTO_UPDATE  Default 1: Blue gets the same oscal-scheduled-maintenance cron as Green (S3 backup + Pass/SM sync + optional S3 installer sync). Set 0 for Blue manual-only (no cron).
+#   DEPLOY_ENABLE_S3_INSTALLER_UPDATE  Default 1: oscal-scheduled-maintenance.env gets ENABLE_S3_INSTALLER_UPDATE=true so cron can sync app from s3://<bucket>/installer/ every S3_CODE_UPDATE_EVERY_N_CYCLES runs (default 100 ≈ 1000 min). Set 0 to disable scheduled code sync (S3 backup still runs).
+#   PASS_SECRETS_SYNC_MIN_INTERVAL_SECONDS  Optional; default 21600 (4 runs/day) written to oscal-scheduled-maintenance.env.
+#   S3_CODE_UPDATE_EVERY_N_CYCLES  Optional; default 100 written to oscal-scheduled-maintenance.env (installer sync every N oscal-scheduled-maintenance cron runs).
+#   DEPLOY_ENABLE_OS_PACKAGE_UPDATE  Set to 1 so oscal-scheduled-maintenance.env gets ENABLE_OS_PACKAGE_UPDATE=true (dnf upgrade -y or yum update -y from configured repos, throttled). Default 0.
+#   OS_PACKAGE_UPDATE_EVERY_N_CYCLES  Optional; default 144 written to oscal-scheduled-maintenance.env (OS update at most once per N cron runs ≈ 24h at 10-min cron).
 #   DEPLOY_RDS_BOOTSTRAP_SKIP   Set to 1 to skip copying/running scripts/lib/rds-bootstrap-on-instance.sh (default: run when Terraform has RDS).
 #   DEPLOY_RDS_BOOTSTRAP_FORCE  Set to 1 to remove /opt/oscal/data/.rds-bootstrap-done on the instance and re-run SQL grants (use rarely).
 #   DEPLOY_RDS_BOOTSTRAP_TIMEOUT_SEC  Max seconds for remote RDS bootstrap SSM command (default: 600). Set 0 to disable timeout wrapper.
@@ -67,6 +67,7 @@
 #   DEPLOY_USE_ASG_IP           Default 1: resolve Green/Blue public IP from live ASG (fallback: Terraform output).
 #   DEPLOY_SKIP_OS_PACKAGE_UPDATE  Default 1: skip dnf/yum upgrade during deploy (prevents kernel reboot / ASG recycle).
 #   DEPLOY_TERRAFORM_APPLY      Default 0: skip terraform apply at end of deploy (run separately when infra changes are intended).
+#   Normal deploys enforce ALB HSTS max-age=3600 and verify the custom HTTPS domain; --update-s3 remains upload-only.
 
 set -e
 
@@ -96,6 +97,8 @@ source "$REPO_ROOT/scripts/lib/session-secret-systemd.sh"
 source "$REPO_ROOT/scripts/lib/generic-oidc-tls-systemd.sh"
 # shellcheck source=./lib/ssm-transport.sh disable=SC1091
 source "$REPO_ROOT/scripts/lib/ssm-transport.sh"
+# shellcheck source=./lib/alb-hsts.sh disable=SC1091
+source "$REPO_ROOT/scripts/lib/alb-hsts.sh"
 
 # Default to aws4403.
 TERRAFORM_DIR="${TERRAFORM_DIR:-$REPO_ROOT/terraform/envs/aws4403}"
@@ -289,7 +292,7 @@ tf_output() {
   TERRAFORM_DIR="$TERRAFORM_DIR" "$REPO_ROOT/terraform/run-with-aws-pass.sh" output "$@" 2>/dev/null
 }
 
-# Get S3 bucket name from Terraform output (for ec2_automation.env on instances)
+# Get S3 bucket name from Terraform output (for oscal-scheduled-maintenance.env on instances)
 get_s3_bucket() {
   local tfdir="$1"
   if [ ! -d "$tfdir" ] || [ ! -f "$tfdir/terraform.tfstate" ]; then
@@ -298,7 +301,7 @@ get_s3_bucket() {
   tf_output -raw s3_logs_bucket_name || return 1
 }
 
-# Secrets Manager ARN for Pass vault bundle sync (ec2_automation); empty if not in state or disabled in TF.
+# Secrets Manager ARN for Pass vault bundle sync (oscal-scheduled-maintenance); empty if not in state or disabled in TF.
 get_pass_sync_secret_arn() {
   local tfdir="$1"
   if [ ! -d "$tfdir" ] || [ ! -f "$tfdir/terraform.tfstate" ]; then
@@ -453,7 +456,7 @@ maybe_apply_rds_bootstrap() {
   elif ! ssh -i "$key" -o StrictHostKeyChecking=no -o ConnectTimeout=120 \
     -o ServerAliveInterval=15 -o ServerAliveCountMax=40 \
     "${SSH_USER}@${ip}" "timeout ${rds_timeout} ${remote_cmd}"; then
-    print_error "RDS bootstrap failed or timed out after ${rds_timeout}s on ${ip}. Set DEPLOY_RDS_BOOTSTRAP_SKIP=1 to skip on repeat deploys, or check /opt/oscal/app/logs and dnf lock (ec2_automation OS updates)."
+    print_error "RDS bootstrap failed or timed out after ${rds_timeout}s on ${ip}. Set DEPLOY_RDS_BOOTSTRAP_SKIP=1 to skip on repeat deploys, or check /opt/oscal/app/logs and dnf lock (oscal-scheduled-maintenance OS updates)."
     return 1
   fi
   ssh -i "$key" -o StrictHostKeyChecking=no "${SSH_USER}@${ip}" "rm -f /tmp/rds-bootstrap-on-instance.sh" 2>/dev/null || true
@@ -522,7 +525,7 @@ command -v aws >/dev/null 2>&1 || sudo dnf install -y awscli 2>/dev/null || sudo
 REMOTESVC
   print_success "Service account $SVC_USER ensured"
 
-  # Directory layout: /opt/oscal/app = app code only; /opt/oscal/data = config.json + users.json (canonical on EC2); /opt/oscal/scripts = ec2_automation. Repo config/ is excluded from S3 installer sync so only /opt/oscal/data is used.
+  # Directory layout: /opt/oscal/app = app code only; /opt/oscal/data = config.json + users.json (canonical on EC2); /opt/oscal/scripts = oscal-scheduled-maintenance. Repo config/ is excluded from S3 installer sync so only /opt/oscal/data is used.
   ssh -i "$key" -o StrictHostKeyChecking=no "${SSH_USER}@${ip}" "sudo mkdir -p /opt/oscal/app /opt/oscal/scripts /opt/oscal/data && sudo chown -R ${SSH_USER}:${SVC_GROUP} /opt/oscal && sudo chmod -R g+rX,g+w /opt/oscal" || true
 
   # Shared config/users: optional S3 restore (never overwrites good local config unless DEPLOY_CONFIG_S3_FORCE=1).
@@ -726,9 +729,10 @@ INSTALLERSYNC
   # Install /opt/oscal/scripts from synced app tree (no SCP from laptop for these).
   ssh -i "$key" -o StrictHostKeyChecking=no "${SSH_USER}@${ip}" "set -e
     APP='${REMOTE_APP}'
-    test -f \"\$APP/scripts/ec2_automation.sh\"
-    sudo cp \"\$APP/scripts/ec2_automation.sh\" /opt/oscal/scripts/
-    sudo chmod +x /opt/oscal/scripts/ec2_automation.sh
+    test -f \"\$APP/scripts/oscal-scheduled-maintenance.sh\"
+    sudo cp \"\$APP/scripts/oscal-scheduled-maintenance.sh\" /opt/oscal/scripts/
+    sudo chmod +x /opt/oscal/scripts/oscal-scheduled-maintenance.sh
+    sudo rm -f /opt/oscal/scripts/ec2_automation.sh /opt/oscal/scripts/ec2_automation.env
     if [ -f \"\$APP/scripts/lib/ec2-automation-pass-sync.sh\" ]; then
       sudo mkdir -p /opt/oscal/scripts/lib
       sudo cp \"\$APP/scripts/lib/ec2-automation-pass-sync.sh\" /opt/oscal/scripts/lib/
@@ -739,30 +743,24 @@ INSTALLERSYNC
     fi
     if [ -d \"\$APP/scripts/debug\" ]; then
       sudo mkdir -p /opt/oscal/scripts/debug
-      for _dbg in update-pass-credential.sh backup-config-to-s3.sh sync-config-from-s3-newest.sh; do
+      for _dbg in update-pass-credential.sh backup-config-to-s3.sh sync-config-from-s3-newest.sh reactivate-admin.sh sync-consolidation-script.sh; do
         if [ -f \"\$APP/scripts/debug/\$_dbg\" ]; then
           sudo cp \"\$APP/scripts/debug/\$_dbg\" /opt/oscal/scripts/debug/
           sudo chmod +x \"/opt/oscal/scripts/debug/\$_dbg\"
         fi
       done
     fi
-    for f in sync-consolidation-script.sh consolidate-users.sh; do
-      if [ -f \"\$APP/scripts/\$f\" ]; then
-        sudo cp \"\$APP/scripts/\$f\" /opt/oscal/scripts/
-        sudo chmod +x \"/opt/oscal/scripts/\$f\"
-      fi
-    done
-    if [ -f \"\$APP/scripts/reactivate-admin.sh\" ]; then
-      sudo cp \"\$APP/scripts/reactivate-admin.sh\" /opt/oscal/scripts/
-      sudo chmod +x /opt/oscal/scripts/reactivate-admin.sh
+    if [ -f \"\$APP/scripts/consolidate-users.sh\" ]; then
+      sudo cp \"\$APP/scripts/consolidate-users.sh\" /opt/oscal/scripts/
+      sudo chmod +x /opt/oscal/scripts/consolidate-users.sh
     fi
     sudo chown -R ${SSH_USER}:${SVC_GROUP} /opt/oscal
   "
 
-  # ec2_automation.env and cron (same as before; files on disk now come from installer/).
-  if ssh -i "$key" -o StrictHostKeyChecking=no "${SSH_USER}@${ip}" "test -f /opt/oscal/scripts/ec2_automation.sh"; then
+  # oscal-scheduled-maintenance.env and cron (same as before; files on disk now come from installer/).
+  if ssh -i "$key" -o StrictHostKeyChecking=no "${SSH_USER}@${ip}" "test -f /opt/oscal/scripts/oscal-scheduled-maintenance.sh"; then
     if [ -n "$s3_bucket" ]; then
-      # Cron can sync application code from S3 installer/ every N runs (see ec2_automation.sh). Set DEPLOY_ENABLE_S3_INSTALLER_UPDATE=0 to turn off.
+      # Cron can sync application code from S3 installer/ every N runs (see oscal-scheduled-maintenance.sh). Set DEPLOY_ENABLE_S3_INSTALLER_UPDATE=0 to turn off.
       s3_installer_update="true"
       if [ "${DEPLOY_ENABLE_S3_INSTALLER_UPDATE:-1}" != "1" ]; then
         s3_installer_update="false"
@@ -774,7 +772,7 @@ INSTALLERSYNC
       if [ "${DEPLOY_ENABLE_OS_PACKAGE_UPDATE:-0}" = "1" ]; then
         os_pkg_update="true"
       fi
-      ssh -i "$key" -o StrictHostKeyChecking=no "${SSH_USER}@${ip}" "cat > /opt/oscal/scripts/ec2_automation.env << ENVEOF
+      ssh -i "$key" -o StrictHostKeyChecking=no "${SSH_USER}@${ip}" "cat > /opt/oscal/scripts/oscal-scheduled-maintenance.env << ENVEOF
 S3_BUCKET=$s3_bucket
 S3_CONFIG_PREFIX=config/active
 S3_LOGS_PREFIX=logs/$role
@@ -793,29 +791,29 @@ PASS_SECRETS_SYNC_SECRET_ARN=${PASS_SYNC_SECRET_ARN:-}
 PASS_SECRETS_SYNC_MIN_INTERVAL_SECONDS=${PASS_SECRETS_SYNC_MIN_INTERVAL_SECONDS:-21600}
 ENVEOF"
       if [ "$role" = "blue" ] && [ "${DEPLOY_BLUE_AUTO_UPDATE:-1}" != "1" ]; then
-        # Blue: remove ec2_automation cron (manual deploy only); ENABLE_S3_INSTALLER_UPDATE=false in env for consistency
+        # Blue: remove oscal-scheduled-maintenance cron (manual deploy only); ENABLE_S3_INSTALLER_UPDATE=false in env for consistency
         ssh -i "$key" -o StrictHostKeyChecking=no "${SSH_USER}@${ip}" "
-          remaining=\$(sudo crontab -u $SVC_USER -l 2>/dev/null | grep -v ec2_automation.sh || true)
+          remaining=\$(sudo crontab -u $SVC_USER -l 2>/dev/null | grep -v -e oscal-scheduled-maintenance.sh -e ec2_automation.sh || true)
           if [ -n \"\$remaining\" ]; then
             echo \"\$remaining\" | sudo crontab -u $SVC_USER -
           else
             sudo crontab -u $SVC_USER -r 2>/dev/null || true
           fi
         "
-        print_success "ec2_automation.sh and env installed on Blue; cron removed (DEPLOY_BLUE_AUTO_UPDATE=0). Default is 1 for cron on both instances."
+        print_success "oscal-scheduled-maintenance.sh and env installed on Blue; cron removed (DEPLOY_BLUE_AUTO_UPDATE=0). Default is 1 for cron on both instances."
       else
         ssh -i "$key" -o StrictHostKeyChecking=no "${SSH_USER}@${ip}" "
           command -v crontab >/dev/null 2>&1 || { sudo dnf install -y cronie 2>/dev/null || sudo yum install -y cronie 2>/dev/null; sudo systemctl enable crond --now 2>/dev/null; }
-          CRONLINE='*/10 * * * * mkdir -p /opt/oscal/app/logs && /opt/oscal/scripts/ec2_automation.sh >> /opt/oscal/app/logs/ec2_automation.stdout 2>\&1'
-          (sudo crontab -u $SVC_USER -l 2>/dev/null | grep -v ec2_automation.sh || true; echo \"\$CRONLINE\") | sudo crontab -u $SVC_USER -
+          CRONLINE='*/10 * * * * mkdir -p /opt/oscal/app/logs && /opt/oscal/scripts/oscal-scheduled-maintenance.sh >> /opt/oscal/app/logs/oscal-scheduled-maintenance.stdout 2>\&1'
+          (sudo crontab -u $SVC_USER -l 2>/dev/null | grep -v -e oscal-scheduled-maintenance.sh -e ec2_automation.sh || true; echo \"\$CRONLINE\") | sudo crontab -u $SVC_USER -
         "
-        print_success "ec2_automation.sh installed; cron every 10 min as $SVC_USER (S3 bucket: $s3_bucket)"
+        print_success "oscal-scheduled-maintenance.sh installed; cron every 10 min as $SVC_USER (S3 bucket: $s3_bucket)"
       fi
     else
-      print_warning "S3 bucket not set; ec2_automation.sh installed but backup/cron skipped (no S3_BUCKET)."
+      print_warning "S3 bucket not set; oscal-scheduled-maintenance.sh installed but backup/cron skipped (no S3_BUCKET)."
     fi
   else
-    print_error "ec2_automation.sh missing under ${REMOTE_APP}/scripts after S3 sync; upload with ./scripts/deploy-to-ec2.sh --update-s3"
+    print_error "oscal-scheduled-maintenance.sh missing under ${REMOTE_APP}/scripts after S3 sync; upload with ./scripts/deploy-to-ec2.sh --update-s3"
     return 1
   fi
 
@@ -1037,7 +1035,7 @@ DEPLOYLOGLOCAL
   print_info "ALB idle_timeout should be 300s (see terraform/alb.tf) to avoid 504 on long requests."
 }
 
-# Set/clear on-instance flag so ec2_automation skips S3 installer sync and OS updates during deploy.
+# Set/clear on-instance flag so oscal-scheduled-maintenance skips S3 installer sync and OS updates during deploy.
 deploy_one__set_instance_maintenance_flag() {
   local ip="$1"
   local key="$2"
@@ -1333,7 +1331,7 @@ fi
 
 [ -z "$GREEN_IP" ] && [ -z "$BLUE_IP" ] && { print_error "No instance IPs"; exit 1; }
 
-# S3 bucket for ec2_automation.env on instances (backup target; config/users live on EBS)
+# S3 bucket for oscal-scheduled-maintenance.env on instances (backup target; config/users live on EBS)
 S3_BUCKET=$(get_s3_bucket "$TERRAFORM_DIR" || true)
 
 PASS_SYNC_SECRET_ARN=$(get_pass_sync_secret_arn "$TERRAFORM_DIR" || true)
@@ -1394,6 +1392,8 @@ cleanup_deploy_exit() {
   ssm_transport_cleanup
 }
 trap cleanup_deploy_exit EXIT
+
+deploy_hsts_enforce || exit 1
 
 # Passive-first both (active_passive) or legacy order (active first when both without passive-first).
 if [ "${DEPLOY_PASSIVE_FIRST_FLOW:-0}" = "1" ]; then
@@ -1498,7 +1498,7 @@ if [ -n "$BLUE_IP" ] && [ "${DEPLOY_BLUE:-0}" = "1" ]; then
 fi
 
 # Summary: deployed instances and health
-print_success "Deploy complete."
+print_info "Instance deployment steps complete; final ALB HSTS verification still required."
 if [ -f "$DEPLOY_RESULTS_FILE" ] && [ -s "$DEPLOY_RESULTS_FILE" ]; then
   echo ""
   print_info "Summary:"
@@ -1622,3 +1622,6 @@ check_acm_validation_and_ticket() {
 }
 
 check_acm_validation_and_ticket "$TERRAFORM_DIR"
+
+deploy_hsts_verify || exit 1
+print_success "Deploy complete."

@@ -4,13 +4,13 @@
 #
 # Licensed under the MIT License. See LICENSE file for details.
 
-# ec2_automation.sh: Backup config/users/logs to S3; optional sync of app code from s3://<bucket>/<installer-prefix>/ (not Git);
+# oscal-scheduled-maintenance.sh: Backup config/users/logs to S3; optional sync of app code from s3://<bucket>/<installer-prefix>/ (not Git);
 # optional OS package updates (dnf upgrade -y or yum update -y from configured repos).
 # EC2 app secrets are managed in-process via AWS Secrets Manager (OSCAL_SECRETS_MODE=aws-sm); no pass sync on cron.
 # Runs every 10 min via cron (svc_ams-oscal).
 # Requires env: S3_BUCKET, S3_CONFIG_PREFIX (config/active), S3_LOGS_PREFIX, DEPLOYMENT_ROLE (green|blue).
 # Config/users: both colors share s3://<bucket>/config/active/; cron pulls newest among active/green/blue (last writer wins).
-# Code sync: ENABLE_S3_INSTALLER_UPDATE (default false unless set in ec2_automation.env); when true, pulls installer/ from S3
+# Code sync: ENABLE_S3_INSTALLER_UPDATE (default false unless set in oscal-scheduled-maintenance.env); when true, pulls installer/ from S3
 # every S3_CODE_UPDATE_EVERY_N_CYCLES cron runs (default 100 → ~1000 min at 10-min cron). Excludes align with deploy-to-ec2.sh INSTALLERSYNC.
 # Pass sync (deprecated): app reads/writes SM bundle directly; cron does not sync pass.
 # Logs in OpenTelemetry-style JSONL to OSCAL project log directory.
@@ -20,7 +20,7 @@ set -e
 # Source env file if present (written by deploy-to-ec2.sh)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
-[ -f "$SCRIPT_DIR/ec2_automation.env" ] && . "$SCRIPT_DIR/ec2_automation.env"
+[ -f "$SCRIPT_DIR/oscal-scheduled-maintenance.env" ] && . "$SCRIPT_DIR/oscal-scheduled-maintenance.env"
 
 OSCAL_APP_PORT="${OSCAL_APP_PORT:-3020}"
 
@@ -29,21 +29,28 @@ DATA_DIR="$(dirname "$CONFIG_PATH")"
 USERS_PATH="${USERS_PATH:-/opt/oscal/data/users.json}"
 LOG_DIR="${LOG_DIR:-/opt/oscal/app/logs}"
 APP_DIR="${APP_DIR:-/opt/oscal/app}"
-LOG_FILE="${LOG_DIR}/ec2_automation.jsonl"
+LOG_FILE="${LOG_DIR}/oscal-scheduled-maintenance.jsonl"
 
-# S3 installer sync (replaces historical GitHub pull on cron). Default false unless ec2_automation.env sets true (deploy sets DEPLOY_ENABLE_S3_INSTALLER_UPDATE=1 by default).
+# S3 installer sync (replaces historical GitHub pull on cron). Default false unless oscal-scheduled-maintenance.env sets true (deploy sets DEPLOY_ENABLE_S3_INSTALLER_UPDATE=1 by default).
 ENABLE_S3_INSTALLER_UPDATE="${ENABLE_S3_INSTALLER_UPDATE:-false}"
 S3_INSTALLER_PREFIX="${S3_INSTALLER_PREFIX:-installer}"
 S3_CODE_UPDATE_EVERY_N_CYCLES="${S3_CODE_UPDATE_EVERY_N_CYCLES:-100}"
 # Owner for app tree during aws s3 sync (must match deploy INSTALLERSYNC: ec2-user can overwrite prior deploy files).
 S3_SYNC_CHOWN_USER="${S3_SYNC_CHOWN_USER:-ec2-user}"
 S3_SYNC_CHOWN_GROUP="${S3_SYNC_CHOWN_GROUP:-oscal}"
-INSTALLER_CYCLE_FILE="${INSTALLER_CYCLE_FILE:-${DATA_DIR}/.ec2_automation_installer_cycle}"
+INSTALLER_CYCLE_FILE="${INSTALLER_CYCLE_FILE:-${DATA_DIR}/.scheduled_maintenance_installer_cycle}"
 
 # OS updates: Amazon Linux 2023 uses dnf (yum is a compatibility shim). When enabled, runs at most once per N cron invocations.
 ENABLE_OS_PACKAGE_UPDATE="${ENABLE_OS_PACKAGE_UPDATE:-false}"
 OS_PACKAGE_UPDATE_EVERY_N_CYCLES="${OS_PACKAGE_UPDATE_EVERY_N_CYCLES:-144}"
-OS_UPDATE_CYCLE_FILE="${OS_UPDATE_CYCLE_FILE:-${DATA_DIR}/.ec2_automation_os_update_cycle}"
+OS_UPDATE_CYCLE_FILE="${OS_UPDATE_CYCLE_FILE:-${DATA_DIR}/.scheduled_maintenance_os_update_cycle}"
+
+# Keep throttle counters from the script's former name (ec2_automation.sh).
+for _cycle in installer_cycle os_update_cycle; do
+  if [ -f "${DATA_DIR}/.ec2_automation_${_cycle}" ] && [ ! -f "${DATA_DIR}/.scheduled_maintenance_${_cycle}" ]; then
+    mv "${DATA_DIR}/.ec2_automation_${_cycle}" "${DATA_DIR}/.scheduled_maintenance_${_cycle}" 2>/dev/null || true
+  fi
+done
 
 # Pass ↔ Secrets Manager: when ARN is set, default sync on unless explicitly disabled in env.
 PASS_SECRETS_SYNC_SECRET_ARN="${PASS_SECRETS_SYNC_SECRET_ARN:-}"
@@ -114,13 +121,13 @@ otel_log() {
   local ts
   ts=$(date -u +"%Y-%m-%dT%H:%M:%S.000Z" 2>/dev/null || date -u +"%Y-%m-%dT%H:%M:%SZ")
   mkdir -p "$LOG_DIR"
-  local attrs="\"service.name\":\"ec2-automation\",\"service.version\":\"1.0\",\"event.outcome\":\"${outcome:-}\""
+  local attrs="\"service.name\":\"oscal-scheduled-maintenance\",\"service.version\":\"1.0\",\"event.outcome\":\"${outcome:-}\""
   [ -n "$DEPLOYMENT_ROLE" ] && attrs="$attrs,\"deployment.role\":\"$DEPLOYMENT_ROLE\""
   [ -n "$extra" ] && attrs="$attrs,$extra"
   echo "{\"timestamp\":\"$ts\",\"severityNumber\":$severity_num,\"body\":\"${message//\"/\\\"}\",\"attributes\":{$attrs}}" >> "$LOG_FILE"
 }
 
-# --- Pass ↔ SM sync removed (1.7.19): secrets in AWS SM via Node app; keep stub for older ec2_automation.env ---
+# --- Pass ↔ SM sync removed (1.7.19): secrets in AWS SM via Node app; keep stub for older oscal-scheduled-maintenance.env ---
 pass_secrets_sync_run() {
   return 0
 }
@@ -200,7 +207,7 @@ backup_to_s3() {
   fi
   local logs_prefix="${S3_LOGS_PREFIX:-logs/${DEPLOYMENT_ROLE:-unknown}}"
   if [ -d "$LOG_DIR" ]; then
-    aws s3 sync "$LOG_DIR" "s3://${S3_BUCKET}/${logs_prefix}/" --exclude "ec2_automation.stdout" --quiet 2>/dev/null || true
+    aws s3 sync "$LOG_DIR" "s3://${S3_BUCKET}/${logs_prefix}/" --exclude "oscal-scheduled-maintenance.stdout" --quiet 2>/dev/null || true
   fi
 }
 
@@ -213,7 +220,7 @@ _backup_logs_to_s3() {
   [ -z "$S3_BUCKET" ] && return 0
   local logs_prefix="${S3_LOGS_PREFIX:-logs/${DEPLOYMENT_ROLE:-unknown}}"
   if [ -d "$LOG_DIR" ]; then
-    aws s3 sync "$LOG_DIR" "s3://${S3_BUCKET}/${logs_prefix}/" --exclude "ec2_automation.stdout" --quiet 2>/dev/null || true
+    aws s3 sync "$LOG_DIR" "s3://${S3_BUCKET}/${logs_prefix}/" --exclude "oscal-scheduled-maintenance.stdout" --quiet 2>/dev/null || true
   fi
 }
 
@@ -296,9 +303,9 @@ sync_from_s3_installer_and_restart() {
     reconcile_installer_package_versions "$S3_BUCKET" "$region" "$APP_DIR" "$S3_INSTALLER_PREFIX" || return 1
   fi
 
-  if [ -f "${APP_DIR}/scripts/ec2_automation.sh" ]; then
-    sudo cp "${APP_DIR}/scripts/ec2_automation.sh" /opt/oscal/scripts/
-    sudo chmod +x /opt/oscal/scripts/ec2_automation.sh
+  if [ -f "${APP_DIR}/scripts/oscal-scheduled-maintenance.sh" ]; then
+    sudo cp "${APP_DIR}/scripts/oscal-scheduled-maintenance.sh" /opt/oscal/scripts/
+    sudo chmod +x /opt/oscal/scripts/oscal-scheduled-maintenance.sh
   fi
   if [ -f "${APP_DIR}/scripts/lib/ec2-automation-pass-sync.sh" ]; then
     sudo mkdir -p /opt/oscal/scripts/lib
@@ -466,7 +473,7 @@ if [ -f "$DEPLOY_MAINTENANCE_FLAG" ]; then
   otel_log "info" "deploy maintenance flag present; skipping S3 installer sync and OS package update" "success" "\"event.action\":\"deploy_maintenance_skip\""
   ensure_oscal_service_running || true
   pass_secrets_sync_run || true
-  otel_log "info" "ec2_automation completed" "success" "\"event.action\":\"deploy_maintenance_skip\""
+  otel_log "info" "oscal-scheduled-maintenance completed" "success" "\"event.action\":\"deploy_maintenance_skip\""
   exit 0
 fi
 
@@ -491,4 +498,4 @@ fi
 
 pass_secrets_sync_run || true
 
-otel_log "info" "ec2_automation completed" "$OUTCOME" "$EXTRA"
+otel_log "info" "oscal-scheduled-maintenance completed" "$OUTCOME" "$EXTRA"

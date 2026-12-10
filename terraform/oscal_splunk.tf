@@ -7,6 +7,8 @@
 # See docs/DEPLOYMENT_AND_OPERATIONS.md and Adobe wiki: Getting Your Logs into Security Splunk SCC.
 
 locals {
+  oscal_splunk_monitoring_enabled = var.oscal_splunk_uf_bootstrap_enabled && var.oscal_ssm_post_boot_association_enabled
+
   oscal_splunk_bootstrap_script_body = var.oscal_splunk_uf_bootstrap_enabled ? templatefile("${path.module}/templates/oscal-splunk-uf-bootstrap.sh.tftpl", {
     deployment_server = var.oscal_splunk_deployment_server
     client_name       = var.oscal_splunk_client_name
@@ -15,6 +17,12 @@ locals {
   }) : ""
 
   oscal_splunk_bootstrap_install_path = "/usr/local/sbin/oscal-splunk-uf-bootstrap.sh"
+
+  oscal_ssm_splunk_health_lines = local.oscal_splunk_monitoring_enabled ? [
+    "bash -s -- \"${var.project_name}/SplunkForwarder\" \"${var.aws_region}\" \"${aws_subnet.public[0].id}\" \"${aws_subnet.public[1].id}\" <<'OSCAL_SPLUNK_HEALTH_EOF'",
+    file("${path.module}/templates/oscal-splunk-forwarding-health.sh.tftpl"),
+    "OSCAL_SPLUNK_HEALTH_EOF",
+  ] : []
 
   # User-data: install script on disk and run once at first boot.
   oscal_splunk_bootstrap_user_data_fragment = var.oscal_splunk_uf_bootstrap_enabled ? join("\n", [
@@ -52,4 +60,48 @@ locals {
       "fi",
     ],
   ) : []
+}
+
+resource "aws_iam_role_policy" "oscal_splunk_metric_publish" {
+  count = local.oscal_splunk_monitoring_enabled ? 1 : 0
+
+  name_prefix = "${var.project_name}-splunk-metric-"
+  role        = aws_iam_role.oscal_instance.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = "cloudwatch:PutMetricData"
+        Resource = "*"
+        Condition = {
+          StringEquals = {
+            "cloudwatch:namespace" = "${var.project_name}/SplunkForwarder"
+          }
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_cloudwatch_metric_alarm" "oscal_splunk_forwarding" {
+  for_each = local.oscal_splunk_monitoring_enabled ? toset(["green", "blue"]) : toset([])
+
+  alarm_name          = "${var.project_name}-splunk-forwarding-${each.key}"
+  alarm_description   = "Splunk Universal Forwarder on the ${each.key} OSCAL fleet has no active tcpout connection or recent errno 104 resets."
+  comparison_operator = "LessThanThreshold"
+  evaluation_periods  = 2
+  datapoints_to_alarm = 2
+  metric_name         = "ForwardingHealthy"
+  namespace           = "${var.project_name}/SplunkForwarder"
+  period              = 1800
+  statistic           = "Minimum"
+  threshold           = 1
+  treat_missing_data  = each.key == var.oscal_active_role ? "breaching" : "notBreaching"
+  alarm_actions       = var.oscal_splunk_alert_topic_arn == null ? [] : [var.oscal_splunk_alert_topic_arn]
+
+  dimensions = {
+    Role = each.key
+  }
 }

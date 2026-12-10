@@ -40,6 +40,18 @@ export const AuthorCreditsFooter = ({ showTechStack = false, className = '' }) =
       </a>
       {' — fork, contribute, or pull images to test'}
     </small>
+    <br />
+    <small className="author-credits-links">
+      Find OSCAL Reports useful?{' '}
+      <a href={PROJECT_LINKS.githubRepo} target="_blank" rel="noopener noreferrer">
+        Star the project on GitHub
+      </a>
+      {' or '}
+      <a href={`${PROJECT_LINKS.githubRepo}/issues`} target="_blank" rel="noopener noreferrer">
+        report a bug to the developer
+      </a>
+      .
+    </small>
   </p>
 );
 

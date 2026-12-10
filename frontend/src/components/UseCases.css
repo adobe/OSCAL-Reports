@@ -1,6 +1,8 @@
 /**
  * Copyright 2025 Adobe. All rights reserved.
  * Copyright (c) 2025 Mukesh Kesharwani
+ * Concept: Mukesh Kesharwani
+ * Contact: mukesh.kesharwani@adobe.com
  *
  * Licensed under the MIT License. See LICENSE file for details.
  */
@@ -36,7 +38,7 @@
 
 .usecases-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: var(--section-gap);
   margin-bottom: 3rem;
   max-width: var(--content-wide);
@@ -69,7 +71,6 @@
 .usecase-card:nth-child(1) { animation-delay: 0.1s; }
 .usecase-card:nth-child(2) { animation-delay: 0.2s; }
 .usecase-card:nth-child(3) { animation-delay: 0.3s; }
-.usecase-card:nth-child(4) { animation-delay: 0.4s; }
 
 .usecase-card:hover {
   transform: translateY(-10px);
@@ -91,19 +92,19 @@
 }
 
 .usecase-title-section h3 {
-  color: #333;
+  color: var(--text-primary);
   margin: 0;
   font-size: 1.5rem;
 }
 
 .usecase-subtitle {
-  color: #666;
+  color: var(--text-secondary);
   margin: 0.25rem 0 0 0;
   font-size: 0.95rem;
 }
 
 .usecase-description {
-  color: #555;
+  color: var(--text-secondary);
   font-size: 1rem;
   margin-bottom: 1.5rem;
   line-height: 1.5;
@@ -111,7 +112,7 @@
 
 .usecase-features h4,
 .usecase-workflow h4 {
-  color: #333;
+  color: var(--text-primary);
   font-size: 1.1rem;
   margin-bottom: 0.75rem;
 }
@@ -123,7 +124,7 @@
 }
 
 .usecase-features li {
-  color: #555;
+  color: var(--text-secondary);
   padding: 0.25rem 0;
   display: flex;
   align-items: flex-start;
@@ -173,7 +174,7 @@
 
 .step-action {
   font-size: 0.75rem;
-  color: #555;
+  color: var(--text-secondary);
   text-align: center;
   line-height: 1.2;
 }
@@ -233,7 +234,8 @@
 
 /* Single shared tooltip is anchored to (and centered over) the grid, and shown
    whenever any tile in the grid is hovered — one consistent pop-up, not one per card. */
-.usecases-grid:hover .feature-comparison-tooltip {
+.usecases-grid:hover .feature-comparison-tooltip,
+.usecases-grid:focus-within .feature-comparison-tooltip {
   opacity: 1;
   visibility: visible;
 }
@@ -250,6 +252,7 @@
 
 .tooltip-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
   background: var(--surface-card);
@@ -260,9 +263,22 @@
 
 .tooltip-table th,
 .tooltip-table td {
+  overflow-wrap: anywhere;
   padding: 0.75rem;
   text-align: left;
   border-bottom: 1px solid #e2e8f0;
+}
+
+@media (max-width: 768px) {
+  .feature-comparison-tooltip {
+    padding: 0.75rem;
+  }
+
+  .tooltip-table th,
+  .tooltip-table td {
+    padding: 0.4rem;
+    font-size: 0.75rem;
+  }
 }
 
 .tooltip-table th {
@@ -287,7 +303,7 @@
 }
 
 .tooltip-table td {
-  color: #333;
+  color: var(--text-primary);
   font-size: 0.85rem;
   text-align: left;
 }
@@ -403,13 +419,13 @@
 }
 
 .getting-started-section h3 {
-  color: #333;
+  color: var(--text-primary);
   margin-bottom: 1rem;
   font-size: 2rem;
 }
 
 .getting-started-section p {
-  color: #666;
+  color: var(--text-secondary);
   margin-bottom: 2rem;
   font-size: 1.1rem;
 }
@@ -442,13 +458,13 @@
 }
 
 .info-box h4 {
-  color: #333;
+  color: var(--text-primary);
   margin: 0.5rem 0;
   font-size: 1.1rem;
 }
 
 .info-box p {
-  color: #666;
+  color: var(--text-secondary);
   margin: 0;
   font-size: 0.95rem;
   line-height: 1.4;
@@ -585,4 +601,3 @@
     font-size: 1rem;
   }
 }
-

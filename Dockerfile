@@ -31,6 +31,7 @@ WORKDIR /app
 
 # Install dependencies for production
 COPY backend/package*.json ./
+COPY backend/scripts/patch-unzipper.cjs ./scripts/patch-unzipper.cjs
 RUN npm ci --omit=dev --no-audit --no-fund \
   && rm -rf /root/.npm /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
     /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
@@ -39,6 +40,9 @@ RUN npm ci --omit=dev --no-audit --no-fund \
 
 # Copy backend source
 COPY backend/ ./
+
+# Fail the build if a source copy overwrote the install-time containment patch.
+RUN node -e "require('./scripts/patch-unzipper.cjs').verifyInstalledDependencies()"
 
 # Shared constants + catalogue manifest (backend/utils/constants.js and
 # sampleCatalogues.js resolve these via path.resolve(__dirname, '../../config/...'),
@@ -89,4 +93,3 @@ ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 
 # Start the application (passed to entrypoint)
 CMD ["node", "server.js"]
-

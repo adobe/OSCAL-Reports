@@ -47,14 +47,14 @@ locals {
     rds_address       = aws_db_instance.oscal[0].address
     rds_port          = tostring(aws_db_instance.oscal[0].port)
     db_name           = var.rds_database_name
-    admin_username   = var.rds_admin_username
+    admin_username    = var.rds_admin_username
     iam_db_username   = var.rds_iam_app_username
     master_secret_arn = aws_db_instance.oscal[0].master_user_secret[0].secret_arn
   }) : ""
 }
 
 # User data: either Docker/podman (run_oscal_via_docker = true) or direct run with local EBS data (default). RHEL only.
-# Direct run: Node 24, config/users on EBS at /opt/oscal/data; ec2_automation backs up to S3 every 10 min (no S3 mount).
+# Direct run: Node 24, config/users on EBS at /opt/oscal/data; oscal-scheduled-maintenance backs up to S3 every 10 min (no S3 mount).
 locals {
   # --- Docker/podman user_data (when run_oscal_via_docker = true) ---
   oscal_user_data_green_docker = <<-EOT

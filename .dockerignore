@@ -1,3 +1,6 @@
+# Concept: Mukesh Kesharwani
+# Contact: mukesh.kesharwani@adobe.com
+
 # Test files and directories
 test_cases/
 **/*.test.js
@@ -11,6 +14,7 @@ coverage/
 .git/
 .github/
 node_modules/
+**/node_modules/
 *.log
 *.md
 !README.md
@@ -35,4 +39,12 @@ temp/
 .env
 .env.local
 .env.*.local
+**/.env
+**/.env.*
 
+# Runtime data, browser output and Terraform state/plans are never build inputs.
+data/
+logs/
+terraform/
+test-results/
+.playwright-mcp/

@@ -1,0 +1,85 @@
+/*
+ * Concept: Mukesh Kesharwani
+ * Contact: mukesh.kesharwani@adobe.com
+ */
+:root {
+  color-scheme: light dark;
+  --surface-canvas: #f5f6f7;
+  --surface-panel: #fff;
+  --surface-elevated: #fff;
+  --surface-subtle: #eceff2;
+  --text-primary: #20242a;
+  --text-secondary: #505a66;
+  --text-muted: #5e6875;
+  --border-control: #737e8c;
+  --border-divider: #d8dde3;
+  --action-bg: #b3151c;
+  --action-fg: #fff;
+  --focus-ring: #9a1118;
+  --selection-bg: #fce8e9;
+  --selection-fg: #8f1117;
+  --error-bg: #fff0f1;
+  --error-fg: #b21e2b;
+  --warning-bg: #fff4d8;
+  --warning-fg: #704800;
+  --success-bg: #e7f6ec;
+  --success-fg: #17613c;
+  --info-bg: #eaf3fb;
+  --info-fg: #20578b;
+  --field-bg: var(--surface-panel);
+  --field-fg: var(--text-primary);
+  --field-placeholder: var(--text-muted);
+  --disabled-bg: var(--surface-subtle);
+  --disabled-fg: var(--text-muted);
+  --radius-control: 6px;
+  --radius-panel: 10px;
+  --button-secondary-bg: #e3edf5;
+  --button-secondary-fg: #29465e;
+  --button-primary-bg: #f5dde0;
+  --button-primary-fg: #78282e;
+  --button-success-bg: #e0eee5;
+  --button-success-fg: #24553c;
+  --button-warning-bg: #f3e9d2;
+  --button-warning-fg: #614b1c;
+  --button-edge: var(--border-control);
+  --button-highlight: color-mix(in srgb, var(--surface-panel) 45%, transparent);
+  --button-shadow: color-mix(in srgb, var(--text-primary) 12%, transparent);
+  --button-raised: inset 0 1px 0 var(--button-highlight), 0 2px 0 var(--button-edge), 0 3px 4px var(--button-shadow);
+  --button-hover: inset 0 1px 0 var(--button-highlight), 0 3px 0 var(--button-edge), 0 4px 5px var(--button-shadow);
+  --button-pressed: inset 0 1px 2px var(--button-shadow), 0 1px 0 var(--button-edge);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface-canvas: #17191c;
+    --surface-panel: #22252a;
+    --surface-elevated: #2b2f35;
+    --surface-subtle: #30353d;
+    --text-primary: #f2f4f6;
+    --text-secondary: #c0c7d0;
+    --text-muted: #aeb7c2;
+    --border-control: #85919f;
+    --border-divider: #424a55;
+    --action-bg: #f47e84;
+    --action-fg: #261316;
+    --focus-ring: #ff9da2;
+    --selection-bg: #48272b;
+    --selection-fg: #ffd8db;
+    --error-bg: #45262c;
+    --error-fg: #ffadb4;
+    --warning-bg: #3b321d;
+    --warning-fg: #ffda88;
+    --success-bg: #20392b;
+    --success-fg: #9fe2b7;
+    --info-bg: #253447;
+    --info-fg: #a9d4ff;
+    --button-secondary-bg: #b2c5d5;
+    --button-secondary-fg: #21384b;
+    --button-primary-bg: #cba3a5;
+    --button-primary-fg: #321a1d;
+    --button-success-bg: #a2beae;
+    --button-success-fg: #183829;
+    --button-warning-bg: #c5b697;
+    --button-warning-fg: #342a16;
+  }
+}

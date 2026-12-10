@@ -5,8 +5,8 @@
 
 ## User workflow
 
-On **Update Existing Assessment** and **Analyse Changes/Improvements in Solution**,
-select an OSCAL SSP and click **Load Existing Report**. The app asks whether to
+On **Update & Analyse Existing Assessment**, select an OSCAL SSP and click
+**Load Existing Report**. The app asks whether to
 fetch assessment data from Guardian Agent. **No** continues the existing
 catalog-selection sequence unchanged. **Yes** opens the Guardian workflow below
 for the selected report; after you confirm and use the saved revision, the
@@ -22,13 +22,13 @@ Comparison. It is included in production builds; it is not the isolated
 1. Your loaded SSP is preselected as the source; the original file is never
    modified.
 2. Select an authorized provider/target and use **Load assessment runs**.
-   Each click loads at most **365 new unique runs**, automatically following
+   Each click loads at most **180 new unique runs**, automatically following
    pagination and empty intermediate pages until that batch is full or history
-   ends. This is a record limit, not a 365-day date filter.
+   ends. This is a record limit, not a date filter.
    Each batch is sorted by `generatedAt`, newest first; **Load more runs**
    appends the next independently sorted batch below earlier batches without
    reordering them. Storage-key order is not date order, so the first batch is
-   not necessarily the newest 365 runs overall.
+   not necessarily the newest 180 runs overall.
    Equal timestamps use run ID order; unknown dates stay at the bottom of their
    batch as **Unknown date**. Progress shows the current batch's count.
    Unused records from a partially consumed page are buffered for the next
@@ -50,19 +50,50 @@ Comparison. It is included in production builds; it is not the isolated
 6. **Add more providers.** After a confirm, the page keeps working on the new revision. Select another target (for example Okta after Cloudflare), fetch,
    preview and confirm again: the second provider's results are **added to the same revision**, not applied to the original file. The section
    **Guardian revision for this report** lists the provider results applied so far. If a control is assessed by both providers, the provider confirmed last
-   wins for that control's status, evidence and testing fields. **Start again from the original report** discards the accumulated revision from the working
-   copy; the next confirm then replaces the saved one.
+   supplies the latest retrieval URL and test date; Guardian merges status and evidence across providers. **Start again from the loaded report** resumes
+   the file selected for this session instead of the saved revision; the next confirm then replaces the saved copy.
 7. **Download populated SSP** or **Continue with saved Guardian revision** (opens the revision in the normal catalog-selection sequence and then the editor).
    The original source remains separately downloadable and is never overwritten.
 
 **What a confirmed revision contains.** For every updated control, Guardian's results are written to the control's properties and reach the editor fields:
-implementation status (a Not Assessed finding keeps the existing status), **evidence** (control, remarks, evidence items and capabilities), the **Testing tab**
-fields (testing procedure naming the run and target, testing frequency, last test date) and the API data history (a new entry per run, newest last, at most 24).
-Narratives and controls without a finding are unchanged. The real-cache test checks these fields for every updated control, in the editor's own extraction.
+the provider's merged status, evidence, testing procedure, last test date and assessment history. **Testing & Evidence** shows a read-only Guardian retrieval URL
+and replaces the direct **Fetch Data** action only on controls with Guardian history. Frequency defaults to **Daily** and reviewers can change it; later confirms
+keep their selection. The assessment objective remains editable. Confirming an import shows a warning if it replaces evidence typed by an assessor.
+An authorized control editor can override the effective status with a reason; the editor shows the original Guardian status, who overrode it and when.
+Later Guardian data leaves this override in place and flags newer evidence. This does not alter Guardian's own finding.
+
+**Control Type.** Confirmation fills absent, empty or `No_Input_Recorded` types with
+**Automated by Tools** on updated controls and controls already carrying Guardian
+history. Existing manual, hybrid and other recorded types are retained. All three
+editors share the same options, including **Self Configured**, **Self Implemented**
+and **Not Applicable**; an imported custom type remains visible rather than looking
+blank. Merely opening a report does not rewrite its type or its source file.
+
+**Shared actions.** All native buttons and `.btn` links use the application-wide
+raised appearance and hover, pressed, keyboard-focus, selected and disabled states
+in `frontend/src/styles/buttons.css`, with semantic tokens in `tokens.css`.
+Secondary actions, including **Override status**, use a soft blue-grey background
+and dark text distinct from fields in both themes. Primary and destructive actions
+use muted rose; success and warning actions use soft mint and cream, with dark text.
+Selected controls keep their semantic variant. Screens retain their sizes,
+layout, permissions and handlers, not their
+own elevation or motion. The shared cascade layer takes precedence over legacy
+visual rules, including CSS loaded later by a screen; reduced motion disables
+movement. No new theme or dependency is introduced.
+
+The Guardian page and its navigation fill the existing `.app-main` container.
+They use the shared wide-content ceiling and responsive page gutters rather than
+a separate form-width cap.
+
+**OSCAL export.** Guardian v1 remains supported. The normal report editor export uses single-line property values and retains bare custom names for existing
+consumers. Linked evidence resources, when present, carry the full multiline text. The **Download populated SSP** action on the Guardian page downloads the
+confirmed revision itself unchanged; a v1 revision can still contain multiline property values. A v2 provider can advertise `previewContractVersion: "2"`
+and include linked evidence in the preview. The consumer accepts only the requested preview version.
 
 **Download file name.** `<first 16 characters of the input file name>_GAD-Input_<local date and time as digits>.json`, for example
 `DigitalSovereign_GAD-Input_20261112110512.json` (year, month, day, hour, minute, second). The `.json` extension is not counted in the 16 characters and characters
-that are unsafe in file names are replaced with `_`. The unchanged source download keeps the fixed name `guardian-original-ssp.json`.
+that are unsafe in file names are replaced with `_`. The source download keeps the fixed name `guardian-original-ssp.json`. New revisions preserve the exact
+uploaded bytes; older revisions without them can download a re-serialized copy labeled **Download source SSP as JSON**.
 
 **Revisions belong to a report.** The saved revision is tied to the report it was built on (a content hash), so a revision saved for a different report is
 never offered for **Continue** or **Download**; the page says so instead. Revisions saved by an earlier version carry no hash and are not matched; run the
@@ -199,7 +230,7 @@ Use `npm run dev` for normal behavior.
 ## Backend configuration
 
 Assessment retrieval is disabled by default. Platform Admins can configure it in
-**Platform Settings > Guardian Agent API and Information Catalogue Store > Guardian
+**Platform Settings > Guardian Agent Integration > Guardian
 Assessment Fetch**. The runtime variables below remain deployment/bootstrap
 defaults; approved GUI overrides take precedence.
 

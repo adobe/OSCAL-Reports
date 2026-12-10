@@ -17,7 +17,8 @@ import {
   isIamRoleBedrockMode,
   normalizeAiConfigFromApi,
 } from '../utils/aiConfigHelpers.js';
-import './AIIntegration.css';
+import { SettingsCard, SettingsIntro, SettingsMessage, SettingsNotice, SettingsToggle } from './settings/SettingsLayout.jsx';
+import '../styles/platform-settings.css';
 
 function AIIntegration({ embedded = false }) {
   const { canEditSettings, getAuthConfig } = useAuth();
@@ -413,60 +414,40 @@ function AIIntegration({ embedded = false }) {
 
   if (loading) {
     return (
-      <div style={{ padding: '2rem', textAlign: 'center' }}>
-        <div className="spinner">⏳ Loading AI configuration...</div>
+      <div className="settings-view">
+        <div className="settings-loading" role="status">⏳ Loading AI configuration...</div>
       </div>
     );
   }
 
   return (
-    <div className={`ai-integration-container ${embedded ? 'embedded' : ''}`}>
-      {!embedded && (
-        <div className="ai-integration-header">
-          <h2>🤖 AI Integration</h2>
-          <p className="subtitle">Configure AI Engine for control implementation suggestions. Test connection uses values in this form; save when you want to persist.</p>
-          <p className="subtitle" style={{ fontSize: '0.85rem', color: '#d97706', marginTop: '0.5rem', fontWeight: '500' }}>
-            🔒 <strong>Administrator Access Only:</strong> This page can only be modified by the platform Administrator
-          </p>
-          {isReadOnly && (
-            <div style={{ 
-              background: '#fff3cd', 
-              color: '#856404', 
-              padding: '1rem', 
-              borderRadius: '6px', 
-              marginTop: '1rem',
-              border: '1px solid #ffc107'
-            }}>
-              ⚠️ <strong>Read-Only Mode:</strong> You are viewing settings in read-only mode. Only Platform Administrators can make changes.
-            </div>
-          )}
-        </div>
-      )}
+    <div className="settings-view ai-integration-container">
+      <SettingsIntro title="🤖 AI Integration">
+        <p>Configure AI Engine for control implementation suggestions. Test connection uses values in this form; save when you want to persist.</p>
+        <p>🔒 <strong>Administrator Access Only:</strong> This page can only be modified by the platform Administrator</p>
+        {isReadOnly && (
+          <SettingsNotice variant="warning">
+            ⚠️ <strong>Read-Only Mode:</strong> You are viewing settings in read-only mode. Only Platform Administrators can make changes.
+          </SettingsNotice>
+        )}
+      </SettingsIntro>
 
-      {message && (
-        <div className={`ai-message ${message.includes('✅') ? 'success' : message.includes('🔄') ? 'info' : 'error'}`}>
-          {message}
-        </div>
-      )}
+      <SettingsMessage variant={message.includes('✅') ? 'success' : message.includes('🔄') ? 'info' : 'error'}>
+        {message}
+      </SettingsMessage>
 
-      <div className="ai-integration-content">
-        <div className="ai-section">
-          <div className="section-header">
-            <div className="section-title">
-              <h3>⚙️ AI Engine Configuration</h3>
-              <label className="toggle-switch">
-                <input
-                  type="checkbox"
-                  checked={aiConfig.enabled}
-                  onChange={(e) => setAiConfig({ ...aiConfig, enabled: e.target.checked })}
-                  disabled={isReadOnly}
-                />
-                <span className="toggle-slider"></span>
-                <span className="toggle-label">{aiConfig.enabled ? 'Enabled' : 'Disabled'}</span>
-              </label>
-            </div>
-          </div>
-
+      <div className="settings-stack">
+        <SettingsCard
+          icon="⚙️"
+          title="AI Engine Configuration"
+          headingLevel={3}
+          actions={<SettingsToggle
+            ariaLabel="Enable AI Engine"
+            checked={aiConfig.enabled}
+            onChange={(e) => setAiConfig({ ...aiConfig, enabled: e.target.checked })}
+            disabled={isReadOnly}
+          />}
+        >
           <div className="ai-form">
             <div className="form-row-two-cols">
               <div className="form-group">
@@ -489,16 +470,14 @@ function AIIntegration({ embedded = false }) {
                   Extensive AI Debug logging
                   <small>When on, appends AI telemetry to the logs directory (e.g. logs/ai-telemetry-*.jsonl). Turn off to reduce disk use.</small>
                 </label>
-                <label className="toggle-switch">
-                  <input
-                    type="checkbox"
-                    checked={!!aiConfig.extensiveLogging}
-                    onChange={(e) => setAiConfig({ ...aiConfig, extensiveLogging: e.target.checked })}
-                    disabled={isReadOnly}
-                  />
-                  <span className="toggle-slider"></span>
-                  <span className="toggle-label">{aiConfig.extensiveLogging ? 'On' : 'Off'}</span>
-                </label>
+                <SettingsToggle
+                  ariaLabel="Extensive AI Debug logging"
+                  checked={!!aiConfig.extensiveLogging}
+                  onChange={(e) => setAiConfig({ ...aiConfig, extensiveLogging: e.target.checked })}
+                  disabled={isReadOnly}
+                  onLabel="On"
+                  offLabel="Off"
+                />
               </div>
             </div>
 
@@ -706,12 +685,12 @@ function AIIntegration({ embedded = false }) {
                     })()}
                   </select>
                   {bedrockModelsError && (
-                    <small className="form-text text-warning">{bedrockModelsError}</small>
+                    <small className="settings-field-warning">{bedrockModelsError}</small>
                   )}
                   {!bedrockModelsLoading && !bedrockModelsError && bedrockModels.length > 0 && (
                     <button
                       type="button"
-                      className="btn btn-sm btn-outline-secondary mt-1"
+                      className="btn-secondary"
                       onClick={() => fetchBedrockModels(getEffectiveAwsRegion(aiConfig))}
                       disabled={isReadOnly}
                     >
@@ -756,17 +735,9 @@ function AIIntegration({ embedded = false }) {
                   />
                 )}
                 {modelWarning && (
-                  <div style={{ 
-                    marginTop: '0.5rem', 
-                    padding: '0.75rem', 
-                    background: '#fff3cd', 
-                    border: '1px solid #ffc107', 
-                    borderRadius: '6px',
-                    color: '#856404',
-                    fontSize: '0.9rem'
-                  }}>
+                  <SettingsNotice variant="warning">
                     ⚠️ {modelWarning}
-                  </div>
+                  </SettingsNotice>
                 )}
               </div>
             )}
@@ -834,23 +805,15 @@ function AIIntegration({ embedded = false }) {
             </div>
 
             {testResult && (
-              <div className={`test-result ${testResult.success ? 'success' : 'error'}`}>
-                <div className="test-result-header">
-                  <strong>{testResult.message}</strong>
-                </div>
+              <SettingsMessage variant={testResult.success ? 'success' : 'error'}>
+                <strong>{testResult.message}</strong>
                 {testResult.details && (
-                  <div className="test-result-details">
-                    {typeof testResult.details === 'string' ? (
-                      <pre>{testResult.details}</pre>
-                    ) : (
-                      <pre>{JSON.stringify(testResult.details, null, 2)}</pre>
-                    )}
-                  </div>
+                  <pre>{typeof testResult.details === 'string' ? testResult.details : JSON.stringify(testResult.details, null, 2)}</pre>
                 )}
-              </div>
+              </SettingsMessage>
             )}
 
-            <div className="info-box">
+            <SettingsNotice variant="info">
               <strong>ℹ️ How it works:</strong>
               {aiConfig.provider === 'mistral-api' && (
                 <>
@@ -878,20 +841,18 @@ function AIIntegration({ embedded = false }) {
                   </ul>
                 </>
               )}
-            </div>
+            </SettingsNotice>
           </div>
-        </div>
+        </SettingsCard>
 
-        <div className="ai-section">
-          <div className="save-section">
-            <button 
-              className="btn-primary btn-large" 
-              onClick={handleSave}
-              disabled={saving || testing || isReadOnly}
-            >
-              {saving ? '⏳ Saving...' : (isReadOnly ? '🔒 Read-Only (Admin Access Required)' : '💾 Save AI Configuration')}
-            </button>
-          </div>
+        <div className="settings-actions">
+          <button
+            className="btn-primary btn-large"
+            onClick={handleSave}
+            disabled={saving || testing || isReadOnly}
+          >
+            {saving ? '⏳ Saving...' : (isReadOnly ? '🔒 Read-Only (Admin Access Required)' : '💾 Save AI Configuration')}
+          </button>
         </div>
       </div>
     </div>

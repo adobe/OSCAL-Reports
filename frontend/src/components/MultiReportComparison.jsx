@@ -681,7 +681,7 @@ function MultiReportComparison({ onBack, onShowSettings }) {
                   <div className="mrc-url-actions">
                     <button
                       type="button"
-                      className="btn-verify"
+                      className="btn btn-secondary btn-verify"
                       onClick={() => handleVerifySlotUrl(reportKey)}
                       disabled={isVerifying || !(slotUrls[reportKey] || '').trim()}
                     >
@@ -1053,6 +1053,7 @@ function MultiReportComparison({ onBack, onShowSettings }) {
             organizationName={reports.baseline?.['system-security-plan']?.['system-characteristics']?.organization || 'Organization'}
             databaseIntegrationEnabled={databaseIntegrationEnabled}
             adobeTeamOptions={adobeTeamOptions}
+            oscalBackMatterResources={reports.baseline?.['system-security-plan']?.['back-matter']?.resources}
           />,
           document.body
         )}
@@ -1135,4 +1136,3 @@ function MultiReportComparison({ onBack, onShowSettings }) {
 }
 
 export default MultiReportComparison;
-

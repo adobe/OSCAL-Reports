@@ -7,6 +7,7 @@
 import React, { useState } from 'react';
 import axios from '../utils/safeAxios.js';
 import { useAuth } from '../contexts/AuthContext';
+import { isGuardianControl } from '../services/guardianControlData.js';
 import './ControlSuggestions.css';
 
 const AI_NOT_AUTHORISED_MESSAGE = 'You are not authorised to access this feature. Enablement requires engagement with the Adobe Managed Services Sales team to integrate a dedicated instance with a customer‑provided AI Engine. This capability is offered on an as‑is basis for existing customers, with no warranty or support provided by Adobe Managed Services.';
@@ -18,6 +19,7 @@ const ControlSuggestions = ({ control, existingControls, onApplySuggestion, hide
   const [error, setError] = useState(null);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const guardianSourced = Boolean(control && isGuardianControl(control));
 
   const fetchSuggestions = async () => {
     if (!control || !control.id) {
@@ -121,7 +123,7 @@ const ControlSuggestions = ({ control, existingControls, onApplySuggestion, hide
   };
 
   const handleApplySuggestion = (field = null) => {
-    if (!suggestions) return;
+    if (!suggestions || (guardianSourced && field === 'status')) return;
 
     if (field) {
       // Form uses testingProcedure for "Testing Method"; backend returns testingMethod
@@ -131,7 +133,8 @@ const ControlSuggestions = ({ control, existingControls, onApplySuggestion, hide
     } else {
       // Apply all suggestions; map testingMethod -> testingProcedure so form field is populated
       Object.keys(suggestions).forEach(key => {
-        if (key === 'confidence' || key === 'reasoning' || suggestions[key] === null) return;
+        if (key === 'confidence' || key === 'reasoning' || suggestions[key] === null ||
+          (guardianSourced && key === 'status')) return;
         if (key === 'testingMethod') {
           onApplySuggestion(control.id, 'testingProcedure', suggestions.testingProcedure || suggestions.testingMethod);
         } else {
@@ -261,7 +264,7 @@ const ControlSuggestions = ({ control, existingControls, onApplySuggestion, hide
           )}
 
           <div className="suggestions-content">
-            {suggestions.status && (
+            {suggestions.status && !guardianSourced && (
               <div className="suggestion-item">
                 <div className="suggestion-label">
                   <strong>Status:</strong>
@@ -490,4 +493,3 @@ const ControlSuggestions = ({ control, existingControls, onApplySuggestion, hide
 };
 
 export default ControlSuggestions;
-

@@ -94,8 +94,9 @@ def main(argv=None):
 
     try:
         if os.path.exists(args.env_file) or not args.dns:
-            with open(args.env_file) as env_file:
-                values, skipped = parse_env_text(env_file.read())
+            with open(args.env_file) as env_handle:
+                env_text = env_handle.read()
+            values, skipped = parse_env_text(env_text)
         else:
             values, skipped = ({}, [])
         dns_servers = parse_dns_servers(args.dns) if args.dns else None

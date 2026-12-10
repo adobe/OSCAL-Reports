@@ -1,6 +1,8 @@
 /**
  * Copyright 2025 Adobe. All rights reserved.
  * Copyright (c) 2025 Mukesh Kesharwani
+ * Concept: Mukesh Kesharwani
+ * Contact: mukesh.kesharwani@adobe.com
  *
  * Licensed under the MIT License. See LICENSE file for details.
  */
@@ -14,7 +16,8 @@ function UseCases({ onGetStarted, onMultiReportComparison }) {
     {
       id: 1,
       icon: '🆕',
-      title: 'Fresh Deployment for New AMS Platform Implementation',
+      title: "Fresh Deployment for New Adobe's Solution Platform Implementation",
+      comparisonTitle: 'Fresh Deployment',
       subtitle: 'Meet New Regulatory Standards',
       description: 'Starting from scratch with a new compliance framework',
       features: [
@@ -42,55 +45,32 @@ function UseCases({ onGetStarted, onMultiReportComparison }) {
     {
       id: 2,
       icon: '🔄',
-      title: 'Update Existing Assessment',
-      subtitle: 'Update Classification or Catalog Version',
-      description: 'Already have an OSCAL report? Update to new standards',
+      title: 'Update & Analyse Existing Assessment',
+      comparisonTitle: 'Update & Analyse Existing',
+      subtitle: 'Update Standards and Track Improvements',
+      description: 'Update your existing OSCAL report and analyse changes since your last assessment',
       features: [
         'Load your existing OSCAL SSP JSON file',
         'Upgrade to higher classification level',
         'Update to latest catalog version',
-        'Preserve all existing control data'
-      ],
-      workflow: [
-        { step: 1, action: 'Load Existing Report', icon: '📂' },
-        { step: 2, action: 'Update Catalog', icon: '🔄' },
-        { step: 3, action: 'Review Changes', icon: '🔍' },
-        { step: 4, action: 'Update Controls', icon: '✏️' },
-        { step: 5, action: 'Export Updated SSP', icon: '📤' }
-      ],
-      color: 'green',
-      featureComparison: [
-        { feature: 'Load Existing Report', value: '✅' },
-        { feature: 'Catalog Selection', value: '✅ Update' },
-        { feature: 'Control Documentation', value: '✅ Incremental' },
-        { feature: 'Change Tracking', value: '✅' },
-        { feature: 'Export Formats', value: '✅ All' }
-      ]
-    },
-    {
-      id: 3,
-      icon: '📊',
-      title: 'Analyse Changes/Improvements in Solution',
-      subtitle: 'Track Updates Since Last Assessment',
-      description: 'Compare your current assessment with new standard references',
-      features: [
+        'Preserve all existing control data',
         'Compare old vs new catalog versions',
         'Identify new controls added',
         'Detect modified control requirements',
         'Generate change summary report'
       ],
       workflow: [
-        { step: 1, action: 'Load Existing SSP', icon: '📂' },
-        { step: 2, action: 'Select New Catalog', icon: '📚' },
-        { step: 3, action: 'Auto-Compare', icon: '⚖️' },
-        { step: 4, action: 'Review Changes', icon: '📋' },
-        { step: 5, action: 'Export Report', icon: '📊' }
+        { step: 1, action: 'Load Existing Report', icon: '📂' },
+        { step: 2, action: 'Select Updated Catalog', icon: '📚' },
+        { step: 3, action: 'Compare & Review Changes', icon: '🔍' },
+        { step: 4, action: 'Update Controls', icon: '✏️' },
+        { step: 5, action: 'Export Updated SSP', icon: '📤' }
       ],
-      color: 'purple',
+      color: 'green',
       featureComparison: [
         { feature: 'Load Existing Report', value: '✅' },
-        { feature: 'Catalog Selection', value: '✅ Compare' },
-        { feature: 'Control Documentation', value: '✅ Changed Only' },
+        { feature: 'Catalog Selection', value: '✅ Update & Compare' },
+        { feature: 'Control Documentation', value: '✅ Incremental + Changed Controls' },
         { feature: 'Change Tracking', value: '✅ Detailed' },
         { feature: 'Export Formats', value: '✅ All + Summary' }
       ]
@@ -99,6 +79,7 @@ function UseCases({ onGetStarted, onMultiReportComparison }) {
       id: 4,
       icon: '📊',
       title: 'Multi-Report Comparison',
+      comparisonTitle: 'Multi-Report Comparison',
       subtitle: 'Compare CSP Reports with Your Baseline',
       description: 'Compare your report with multiple Cloud Service Provider (IaaS/PaaS/SaaS) reports',
       features: [
@@ -132,7 +113,7 @@ function UseCases({ onGetStarted, onMultiReportComparison }) {
     <div className="usecases-container">
       <div className="usecases-header">
         <h1>🛡️ OSCAL Report Generator <span className="beta-badge" title="Beta Release">Beta</span></h1>
-        <h2>Four Powerful Use Cases for Compliance Management</h2>
+        <h2>Three Powerful Use Cases for Compliance Management</h2>
         <p className="subtitle">
           Choose your scenario and let us guide you through the process
         </p>
@@ -195,48 +176,20 @@ function UseCases({ onGetStarted, onMultiReportComparison }) {
             <thead>
               <tr>
                 <th>Feature</th>
-                <th>Fresh Deployment</th>
-                <th>Update Existing</th>
-                <th>Analyse Changes</th>
-                <th>Multi Reports Comparison</th>
+                {useCases.map((useCase) => (
+                  <th key={useCase.id} scope="col">{useCase.comparisonTitle}</th>
+                ))}
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td>Load Existing Report</td>
-                <td>❌</td>
-                <td>✅</td>
-                <td>✅</td>
-                <td>✅ Multiple</td>
-              </tr>
-              <tr>
-                <td>Catalog Selection</td>
-                <td>✅ New</td>
-                <td>✅ Update</td>
-                <td>✅ Compare</td>
-                <td>✅ Auto-detect</td>
-              </tr>
-              <tr>
-                <td>Control Documentation</td>
-                <td>✅ Full</td>
-                <td>✅ Incremental</td>
-                <td>✅ Changed Only</td>
-                <td>✅ First report only</td>
-              </tr>
-              <tr>
-                <td>Change Tracking</td>
-                <td>❌</td>
-                <td>✅</td>
-                <td>✅ Detailed</td>
-                <td>✅ Multi-source</td>
-              </tr>
-              <tr>
-                <td>Export Formats</td>
-                <td>✅ All (JSON, Excel, PDF, CCM)</td>
-                <td>✅ All</td>
-                <td>✅ All + Summary</td>
-                <td>✅ Comparison Report</td>
-              </tr>
+              {useCases[0].featureComparison.map(({ feature }, featureIndex) => (
+                <tr key={feature}>
+                  <td>{feature}</td>
+                  {useCases.map((useCase) => (
+                    <td key={useCase.id}>{useCase.featureComparison[featureIndex].value}</td>
+                  ))}
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
@@ -277,4 +230,3 @@ function UseCases({ onGetStarted, onMultiReportComparison }) {
 }
 
 export default UseCases;
-

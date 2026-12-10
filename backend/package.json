@@ -1,6 +1,6 @@
 {
   "name": "oscal-ssp-backend",
-  "version": "2.1.4",
+  "version": "2.2.1",
   "description": "Backend API for Keekar's OSCAL SOA/SSP/CCM Generator",
   "main": "server.js",
   "type": "module",
@@ -10,6 +10,7 @@
     "node": ">=24.9.0"
   },
   "scripts": {
+    "postinstall": "node scripts/patch-unzipper.cjs",
     "dev": "node --watch server.js",
     "start": "node server.js",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config ../test_cases/backend/jest.config.js --rootDir=../test_cases/backend",
@@ -23,29 +24,29 @@
     "lint:fix": "npx eslint . --ext .js --fix"
   },
   "dependencies": {
-    "@aws-sdk/client-bedrock": "^3.1136.0",
-    "@aws-sdk/client-bedrock-runtime": "^3.1136.0",
-    "@aws-sdk/client-lambda": "^3.1136.0",
-    "@aws-sdk/client-secrets-manager": "^3.1136.0",
-    "@aws-sdk/credential-providers": "^3.1136.0",
-    "@aws-sdk/rds-signer": "^3.1136.0",
+    "@aws-sdk/client-bedrock": "^3.1186.0",
+    "@aws-sdk/client-bedrock-runtime": "^3.1186.0",
+    "@aws-sdk/client-lambda": "^3.1186.0",
+    "@aws-sdk/client-secrets-manager": "^3.1186.0",
+    "@aws-sdk/credential-providers": "^3.1186.0",
+    "@aws-sdk/rds-signer": "^3.1186.0",
     "@oscal/oscal-deep-diff": "^1.0.0",
     "@smithy/node-http-handler": "^4.12.1",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
-    "axios": ">=1.20.0",
+    "axios": "^1.22.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "csrf": "^3.1.0",
     "dotenv": "^18.0.10",
     "exceljs": "^4.4.0",
     "express": "^5.2.1",
-    "express-rate-limit": "^8.7.0",
+    "express-rate-limit": "^8.7.5",
     "express-session": "^1.19.0",
     "fast-xml-parser": "^5.12.0",
     "ipaddr.js": "^2.5.0",
-    "jose": "^6.2.12",
-    "pdfkit": "^0.21.0",
+    "jose": "^6.3.0",
+    "pdfkit": "^0.20.2",
     "pg": "^8.23.0",
     "qs": "^6.16.0",
     "uuid": "^14.0.2"
@@ -57,7 +58,7 @@
   },
   "overrides": {
     "@babel/core": ">=7.29.6",
-    "axios": ">=1.20.0",
+    "axios": "^1.22.0",
     "lodash": ">=4.17.23",
     "cookie": "^0.7.2",
     "js-yaml": ">=5.2.3",
@@ -70,22 +71,12 @@
     "body-parser": ">=2.3.0",
     "yaml": ">=1.10.3",
     "exceljs": {
-      "uuid": "^11.1.1"
+      "uuid": "^11.1.1",
+      "unzipper": "0.12.4"
     },
+    "glob": "14.0.6",
     "@aws-sdk/xml-builder": {
       "fast-xml-parser": "5.7.3"
-    },
-    "@jest/reporters": {
-      "glob": "14.0.5"
-    },
-    "jest-config": {
-      "glob": "14.0.5"
-    },
-    "jest-runtime": {
-      "glob": "14.0.5"
-    },
-    "test-exclude": {
-      "glob": "14.0.5"
     }
   }
 }

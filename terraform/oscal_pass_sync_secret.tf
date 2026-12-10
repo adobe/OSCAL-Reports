@@ -5,7 +5,7 @@
 # Concept: Mukesh Kesharwani
 # Contact: mukesh.kesharwani@adobe.com
 
-# Single JSON bundle for Pass vault sync (OSCAL/*) used by ec2_automation on EC2.
+# Single JSON bundle for Pass vault sync (OSCAL/*) used by oscal-scheduled-maintenance on EC2.
 # Opt out per environment: oscal_pass_secrets_sync_enabled = false in tfvars.
 
 resource "aws_secretsmanager_secret" "oscal_pass_sync" {

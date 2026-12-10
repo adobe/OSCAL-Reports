@@ -7,7 +7,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from '../utils/safeAxios.js';
 import { useAuth } from '../contexts/AuthContext';
-import './SSOIntegration.css';
+import { SettingsCard, SettingsIntro, SettingsMessage, SettingsNotice, SettingsToggle } from './settings/SettingsLayout.jsx';
+import '../styles/platform-settings.css';
 
 // Use relative URLs for production compatibility
 
@@ -418,19 +419,9 @@ function SSOIntegration({ onClose, embedded = false }) {
   if (loading) {
     console.log('SSOIntegration: Rendering loading state');
     return (
-      <div className="sso-integration-container" style={{ minHeight: '400px', background: 'white' }}>
-        {!embedded && (
-          <div className="sso-header">
-            <h2>🔐 SSO Integration</h2>
-            {onClose && <button className="close-btn" onClick={onClose}>✖</button>}
-          </div>
-        )}
-        <div style={{ padding: '2rem', textAlign: 'center', color: '#333', fontSize: '1rem', flex: 1 }}>
-          <div>Loading SSO Configuration...</div>
-          <div style={{ marginTop: '1rem', fontSize: '0.9rem', color: '#666' }}>
-            If this message persists, there may be an API connection issue.
-          </div>
-        </div>
+      <div className="settings-view sso-integration-container">
+        <p className="settings-loading">Loading SSO Configuration...</p>
+        <p>If this message persists, there may be an API connection issue.</p>
       </div>
     );
   }
@@ -502,85 +493,74 @@ function SSOIntegration({ onClose, embedded = false }) {
     : {};
 
   return (
-    <div className="sso-integration-container" style={{ minHeight: '400px', background: 'white', display: 'flex', flexDirection: 'column', width: '100%', position: 'relative', zIndex: 1 }}>
-      {!embedded && (
-        <div className="sso-header">
-          <h2>🔐 SSO Integration</h2>
-          {onClose && <button className="close-btn" onClick={onClose}>✖</button>}
-        </div>
-      )}
+    <div className="settings-view sso-integration-container">
+      <SettingsIntro
+        title="🔐 SSO Integration"
+        actions={!embedded && onClose && <button className="btn-secondary" onClick={onClose} aria-label="Close SSO Integration">✖</button>}
+      >
+        <p>
+          {canEdit
+            ? 'Configure SAML 2.0 and OAuth 2.0 / OpenID Connect providers for enterprise single sign-on'
+            : 'View SAML 2.0 and OAuth 2.0 / OpenID Connect configuration (Read-Only Mode)'}
+        </p>
+        {!canEdit && (
+          <SettingsNotice variant="warning">
+            <strong>📖 Read-Only Mode:</strong> You can view the SSO configuration but cannot make changes. Only Platform Admins can edit SSO settings.
+          </SettingsNotice>
+        )}
+      </SettingsIntro>
 
-      <div className="sso-subtitle" style={{ display: 'block', visibility: 'visible' }}>
-        {canEdit 
-          ? 'Configure SAML 2.0 and OAuth 2.0 / OpenID Connect providers for enterprise single sign-on'
-          : 'View SAML 2.0 and OAuth 2.0 / OpenID Connect configuration (Read-Only Mode)'}
-      </div>
-      {!canEdit && (
-        <div style={{ 
-          padding: '1rem 2rem', 
-          background: '#fff3cd', 
-          borderLeft: '4px solid #ffc107',
-          margin: '0 2rem',
-          borderRadius: '4px',
-          color: '#856404',
-          fontSize: '0.9rem'
-        }}>
-          <strong>📖 Read-Only Mode:</strong> You can view the SSO configuration but cannot make changes. Only Platform Admins can edit SSO settings.
-        </div>
-      )}
-
-      <div ref={messageContainerRef} style={{ minHeight: message ? undefined : 0 }}>
-        {message && (
-          <div
-            className={`sso-message ${message.startsWith('🔄') ? 'info' : message.startsWith('✅') ? 'success' : 'error'} ${message.includes('\n\n') ? 'preformatted' : ''}`}
+      {message && (
+        <div ref={messageContainerRef}>
+          <SettingsMessage
+            variant={message.startsWith('🔄') ? 'info' : message.startsWith('✅') ? 'success' : 'error'}
+            className={message.includes('\n\n') ? 'preformatted' : ''}
           >
             {message}
-          </div>
-        )}
-      </div>
+          </SettingsMessage>
+        </div>
+      )}
 
-      <div className="sso-tabs" style={{ display: 'flex', visibility: 'visible', borderBottom: '2px solid #e0e0e0', padding: '0 2rem', background: '#f8f9fa' }}>
+      <div className="settings-subtabs">
         <button
-          className={`sso-tab ${activeTab === 'oauth' ? 'active' : ''}`}
+          type="button"
+          className={`settings-subtab ${activeTab === 'oauth' ? 'active' : ''}`}
+          aria-pressed={activeTab === 'oauth'}
           onClick={() => setActiveTab('oauth')}
-          style={{ display: 'block', visibility: 'visible' }}
         >
           🌐 OAuth / OIDC
         </button>
         <button
-          className={`sso-tab ${activeTab === 'saml' ? 'active' : ''}`}
+          type="button"
+          className={`settings-subtab ${activeTab === 'saml' ? 'active' : ''}`}
+          aria-pressed={activeTab === 'saml'}
           onClick={() => setActiveTab('saml')}
-          style={{ display: 'block', visibility: 'visible' }}
         >
           🔒 SAML 2.0
         </button>
       </div>
 
-      <div className="sso-content" style={{ display: 'block', visibility: 'visible', opacity: 1, flex: 1, overflowY: 'auto', padding: '2rem', minHeight: '300px', background: 'white' }}>
+      <div className="settings-stack sso-content">
         {activeTab === 'saml' && (
-          <div className="saml-config">
-            <div className="config-section">
-              <div className="section-header-row">
-                <h3>SAML 2.0 Configuration</h3>
-                <label className="toggle-switch">
-                  <input
-                    type="checkbox"
-                    checked={samlConfig.enabled}
-                    onChange={(e) => canEdit && setSamlConfig({ ...samlConfig, enabled: e.target.checked })}
-                  />
-                  <span className="toggle-slider"></span>
-                  <span className="toggle-label">{samlConfig.enabled ? 'Enabled' : 'Disabled'}</span>
-                </label>
-              </div>
-
-              <div className="info-banner">
-                <strong>ℹ️ SAML 2.0 Single Sign-On</strong>
-                <p>Integrate with enterprise identity providers like Okta, Azure AD, PingFederate, OneLogin, and more.</p>
-              </div>
+          <>
+              <SettingsCard
+                icon="🔒"
+                title="SAML 2.0 Configuration"
+                headingLevel={3}
+                actions={<SettingsToggle
+                  ariaLabel="Enable SAML 2.0"
+                  checked={samlConfig.enabled}
+                  onChange={(e) => canEdit && setSamlConfig({ ...samlConfig, enabled: e.target.checked })}
+                />}
+              >
+                <SettingsNotice variant="info">
+                  <strong>ℹ️ SAML 2.0 Single Sign-On</strong>
+                  <p>Integrate with enterprise identity providers like Okta, Azure AD, PingFederate, OneLogin, and more.</p>
+                </SettingsNotice>
+              </SettingsCard>
 
               {/* Identity Provider Configuration */}
-              <div className="config-group">
-                <h4>🏢 Identity Provider (IdP) Configuration</h4>
+              <SettingsCard icon="🏢" title="Identity Provider (IdP) Configuration">
                 
                 <div className="form-group">
                   <label>IdP Metadata URL</label>
@@ -642,11 +622,10 @@ function SSOIntegration({ onClose, embedded = false }) {
                   />
                   <small>Public certificate from your IdP for signature verification</small>
                 </div>
-              </div>
+              </SettingsCard>
 
               {/* Service Provider Configuration */}
-              <div className="config-group">
-                <h4>🖥️ Service Provider (SP) Configuration</h4>
+              <SettingsCard icon="🖥️" title="Service Provider (SP) Configuration">
                 
                 <div className="form-group">
                   <label>SP Entity ID</label>
@@ -686,12 +665,11 @@ function SSOIntegration({ onClose, embedded = false }) {
                     />
                   </div>
                 </div>
-              </div>
+              </SettingsCard>
 
               {/* Attribute Mapping */}
-              <div className="config-group">
-                <h4>🔗 SAML Attribute Mapping</h4>
-                <p className="section-description">Map SAML attributes to user profile fields</p>
+              <SettingsCard icon="🔗" title="SAML Attribute Mapping">
+                <p>Map SAML attributes to user profile fields</p>
 
                 <div className="form-row-2">
                   <div className="form-group">
@@ -738,12 +716,11 @@ function SSOIntegration({ onClose, embedded = false }) {
                     />
                   </div>
                 </div>
-              </div>
+              </SettingsCard>
 
               {/* Role Mapping */}
-              <div className="config-group">
-                <h4>👥 Role Mapping</h4>
-                <p className="section-description">Map IdP roles/groups to application roles (comma-separated)</p>
+              <SettingsCard icon="👥" title="Role Mapping">
+                <p>Map IdP roles/groups to application roles (comma-separated)</p>
 
                 {Object.keys(safeSamlRoleMapping).map(appRole => (
                   <div className="form-group" key={appRole}>
@@ -761,11 +738,10 @@ function SSOIntegration({ onClose, embedded = false }) {
                     />
                   </div>
                 ))}
-              </div>
+              </SettingsCard>
 
               {/* Security Settings */}
-              <div className="config-group">
-                <h4>🔒 Security Settings</h4>
+              <SettingsCard icon="🔒" title="Security Settings">
                 
                 <div className="checkbox-group">
                   <label className="checkbox-label">
@@ -798,67 +774,61 @@ function SSOIntegration({ onClose, embedded = false }) {
                     <span>Require encrypted assertions</span>
                   </label>
                 </div>
-              </div>
 
-              <div className="action-buttons">
-                <button
-                  className="btn-primary"
-                  onClick={() => handleTestConnection('SAML')}
-                  disabled={!canEdit || testing}
-                >
-                  🔍 Test SAML Connection
-                </button>
-              </div>
-            </div>
-          </div>
+                <div className="form-actions">
+                  <button
+                    className="btn-primary"
+                    onClick={() => handleTestConnection('SAML')}
+                    disabled={!canEdit || testing}
+                  >
+                    🔍 Test SAML Connection
+                  </button>
+                </div>
+              </SettingsCard>
+          </>
         )}
 
         {(activeTab === 'oauth' || !activeTab) && (
-          <div className="oauth-config">
-            <div className="config-section">
-              <div className="section-header-row">
-                <h3>OAuth 2.0 / OpenID Connect Configuration</h3>
-                <label className="toggle-switch">
-                  <input
-                    type="checkbox"
-                    checked={oauthConfig.enabled}
-                    onChange={(e) => canEdit && setOauthConfig({ ...oauthConfig, enabled: e.target.checked })}
-                  />
-                  <span className="toggle-slider"></span>
-                  <span className="toggle-label">{oauthConfig.enabled ? 'Enabled' : 'Disabled'}</span>
-                </label>
-              </div>
-
-              <div className="info-banner">
-                <strong>ℹ️ OAuth 2.0 / OpenID Connect</strong>
-                <p>Integrate with popular OAuth providers like Azure AD, Google, Okta, GitHub, and more.</p>
-              </div>
+          <>
+              <SettingsCard
+                icon="🌐"
+                title="OAuth 2.0 / OpenID Connect Configuration"
+                headingLevel={3}
+                actions={<SettingsToggle
+                  ariaLabel="Enable OAuth 2.0 / OpenID Connect"
+                  checked={oauthConfig.enabled}
+                  onChange={(e) => canEdit && setOauthConfig({ ...oauthConfig, enabled: e.target.checked })}
+                />}
+              >
+                <SettingsNotice variant="info">
+                  <strong>ℹ️ OAuth 2.0 / OpenID Connect</strong>
+                  <p>Integrate with popular OAuth providers like Azure AD, Google, Okta, GitHub, and more.</p>
+                </SettingsNotice>
+              </SettingsCard>
 
               {/* Built-in Generic OIDC (read-only settings; Platform Admin may enable/disable) */}
-              <div className="provider-config">
-                <div className="provider-header">
-                  <div className="provider-title">
-                    <span className="provider-icon">🔐</span>
-                    <h4>Generic OIDC ({genericOidcProvider.displayName || 'Generic SSO'})</h4>
-                  </div>
-                  <label className="toggle-switch">
-                    <input
-                      type="checkbox"
-                      checked={!!genericOidcProvider.enabled}
-                      onChange={(e) => canEdit && setOauthConfig({
-                        ...oauthConfig,
-                        providers: {
-                          ...oauthConfig.providers,
-                          Generic_OIDC: { ...genericOidcProvider, enabled: e.target.checked }
-                        }
-                      })}
-                      disabled={!canEdit}
-                    />
-                    <span className="toggle-slider"></span>
-                    <span className="toggle-label">{genericOidcProvider.enabled ? 'Enabled' : 'Disabled'}</span>
-                  </label>
-                </div>
-                <p style={{ fontSize: '0.9rem', color: '#666', marginBottom: '0.75rem' }}>
+              <SettingsCard
+                icon="🔐"
+                title={`Generic OIDC (${genericOidcProvider.displayName || 'Generic SSO'})`}
+                actions={<label className="toggle-switch">
+                  <input
+                    aria-label={`Enable Generic OIDC (${genericOidcProvider.displayName || 'Generic SSO'})`}
+                    type="checkbox"
+                    checked={!!genericOidcProvider.enabled}
+                    onChange={(e) => canEdit && setOauthConfig({
+                      ...oauthConfig,
+                      providers: {
+                        ...oauthConfig.providers,
+                        Generic_OIDC: { ...genericOidcProvider, enabled: e.target.checked }
+                      }
+                    })}
+                    disabled={!canEdit}
+                  />
+                  <span className="toggle-slider" aria-hidden="true"></span>
+                  <span className="toggle-label">{genericOidcProvider.enabled ? 'Enabled' : 'Disabled'}</span>
+                </label>}
+              >
+                <p>
                   Built-in Authentik OIDC provider. Issuer, client ID, and secret are managed in deployment config (not editable here); the scope is editable.
                 </p>
                 <div className="form-row-2">
@@ -871,7 +841,7 @@ function SSOIntegration({ onClose, embedded = false }) {
                     <input type="text" className="form-control" value={genericOidcProvider.discoveryUrl || ''} readOnly disabled />
                   </div>
                 </div>
-                <div className="form-row-2" style={{ marginTop: '0.5rem' }}>
+                <div className="form-row-2">
                   <div className="form-group">
                     <label>Callback path</label>
                     <input type="text" className="form-control" value={genericOidcProvider.callbackPath || '/auth/callback'} readOnly disabled />
@@ -881,7 +851,7 @@ function SSOIntegration({ onClose, embedded = false }) {
                     <input type="text" className="form-control" value={genericOidcProvider.clientId || ''} readOnly disabled />
                   </div>
                 </div>
-                <div className="form-group" style={{ marginTop: '0.5rem' }}>
+                <div className="form-group">
                   <label>OIDC scope (space-separated)</label>
                   <input
                     type="text"
@@ -902,7 +872,7 @@ function SSOIntegration({ onClose, embedded = false }) {
                     Guardian scope (for example <code>openid profile email guardian-assessments</code>), then sign out and in.
                   </small>
                 </div>
-                <div className="form-actions" style={{ marginTop: '0.75rem' }}>
+                <div className="form-actions">
                   <button
                     type="button"
                     className="btn-secondary"
@@ -912,32 +882,30 @@ function SSOIntegration({ onClose, embedded = false }) {
                     🔍 Test Generic OIDC Connection
                   </button>
                 </div>
-              </div>
+              </SettingsCard>
 
               {/* Okta OAuth 2.0 */}
-              <div className="provider-config">
-                <div className="provider-header">
-                  <div className="provider-title">
-                    <span className="provider-icon">🔷</span>
-                    <h4>Okta OAuth 2.0</h4>
-                  </div>
-                  <label className="toggle-switch">
-                    <input
-                      type="checkbox"
-                      checked={oktaProvider.enabled}
-                      onChange={(e) => canEdit && setOauthConfig({
-                        ...oauthConfig,
-                        providers: {
-                          ...oauthConfig.providers,
-                          okta: { ...oktaProvider, enabled: e.target.checked }
-                        }
-                      })}
-                      disabled={!canEdit}
-                    />
-                    <span className="toggle-slider"></span>
-                    <span className="toggle-label">{oktaProvider.enabled ? 'Enabled' : 'Disabled'}</span>
-                  </label>
-                </div>
+              <SettingsCard
+                icon="🔷"
+                title="Okta OAuth 2.0"
+                actions={<label className="toggle-switch">
+                  <input
+                    aria-label="Enable Okta OAuth 2.0"
+                    type="checkbox"
+                    checked={oktaProvider.enabled}
+                    onChange={(e) => canEdit && setOauthConfig({
+                      ...oauthConfig,
+                      providers: {
+                        ...oauthConfig.providers,
+                        okta: { ...oktaProvider, enabled: e.target.checked }
+                      }
+                    })}
+                    disabled={!canEdit}
+                  />
+                  <span className="toggle-slider" aria-hidden="true"></span>
+                  <span className="toggle-label">{oktaProvider.enabled ? 'Enabled' : 'Disabled'}</span>
+                </label>}
+              >
 
                 {/* Okta fields: Domain, Redirect URI, Auth Server ID, Client ID, Client Secret, OIDC scope */}
                 <div className="form-row-2">
@@ -974,12 +942,12 @@ function SSOIntegration({ onClose, embedded = false }) {
                       })}
                       disabled={!canEdit}
                     />
-                    <small style={{ display: 'block', marginTop: '0.25rem', color: '#666' }}>
+                    <small>
                       Must match the Sign-in redirect URI in your Okta app and the URL where users access this app (e.g. https://oscal.amsgovcloud.com.au/auth/okta/callback). Leave blank to use current browser origin.
                     </small>
                   </div>
                 </div>
-                <div className="form-row-2" style={{ marginTop: '0.5rem' }}>
+                <div className="form-row-2">
                   <div className="form-group">
                     <label>Authorization Server ID</label>
                     <input
@@ -996,7 +964,7 @@ function SSOIntegration({ onClose, embedded = false }) {
                       })}
                       disabled={!canEdit}
                     />
-                    <small style={{ display: 'block', marginTop: '0.25rem', color: '#666' }}>
+                    <small>
                       Use <strong>default</strong> if your Okta app uses a Custom Authorization Server. Leave blank for the legacy org server.
                     </small>
                   </div>
@@ -1018,7 +986,7 @@ function SSOIntegration({ onClose, embedded = false }) {
                     />
                   </div>
                 </div>
-                <div className="form-group" style={{ marginTop: '0.5rem' }}>
+                <div className="form-group">
                   <label>Client Secret</label>
                   <input
                     type="password"
@@ -1035,7 +1003,7 @@ function SSOIntegration({ onClose, embedded = false }) {
                     disabled={!canEdit}
                   />
                 </div>
-                <div className="form-group" style={{ marginTop: '0.5rem' }}>
+                <div className="form-group">
                   <label>OIDC scope (space-separated)</label>
                   <input
                     type="text"
@@ -1051,27 +1019,27 @@ function SSOIntegration({ onClose, embedded = false }) {
                     })}
                     disabled={!canEdit}
                   />
-                  <small style={{ display: 'block', marginTop: '0.25rem', color: '#666' }}>
+                  <small>
                     Sent to Okta on sign-in (<code>/authorize</code>). Default is <code>openid profile email</code> (works on most org servers). Add <strong>groups</strong> only after that scope exists on <strong>your</strong> Authorization Server and is allowed for this app — otherwise Okta returns &quot;One or more scopes are not configured for the authorization server resource.&quot; If you use token <strong>claims</strong> for groups without a <code>groups</code> scope, leave scopes as shown and configure claims in Okta Admin.
                   </small>
                 </div>
 
-                <div className="config-group" style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #e0e0e0' }}>
+                <div className="settings-subsection">
                   <h4>👤 JIT provisioning & role from Okta groups</h4>
-                  <p className="section-description">Create user on first sign-in if missing, reactivate if deactivated, assign role from Okta group membership.</p>
+                  <p>Create user on first sign-in if missing, reactivate if deactivated, assign role from Okta group membership.</p>
                   <div className="form-group">
-                    <label className="toggle-switch" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <label className="toggle-switch">
                       <input
                         type="checkbox"
                         checked={oauthConfig.jitProvisioning === true}
                         onChange={(e) => canEdit && setOauthConfig({ ...oauthConfig, jitProvisioning: e.target.checked })}
                         disabled={!canEdit}
                       />
-                      <span className="toggle-slider"></span>
-                      <span>Enable JIT provisioning (create user if not in users.json)</span>
+                      <span className="toggle-slider" aria-hidden="true"></span>
+                      <span className="toggle-label">Enable JIT provisioning (create user if not in users.json)</span>
                     </label>
                   </div>
-                  <div className="form-row-2" style={{ marginTop: '0.5rem' }}>
+                  <div className="form-row-2">
                     <div className="form-group">
                       <label>Default role for new users</label>
                       <select
@@ -1086,25 +1054,25 @@ function SSOIntegration({ onClose, embedded = false }) {
                       </select>
                     </div>
                     <div className="form-group">
-                      <label className="toggle-switch" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '1.5rem' }}>
+                      <label className="toggle-switch">
                         <input
                           type="checkbox"
                           checked={oauthConfig.syncRoleFromGroups !== false}
                           onChange={(e) => canEdit && setOauthConfig({ ...oauthConfig, syncRoleFromGroups: e.target.checked })}
                           disabled={!canEdit}
                         />
-                        <span className="toggle-slider"></span>
-                        <span>Sync role from Okta groups on every login</span>
+                        <span className="toggle-slider" aria-hidden="true"></span>
+                        <span className="toggle-label">Sync role from Okta groups on every login</span>
                       </label>
                     </div>
                   </div>
-                  <div className="form-group" style={{ marginTop: '1rem' }}>
+                  <div className="form-group">
                     <label>Okta group → app role mapping</label>
-                    <small style={{ display: 'block', marginBottom: '0.5rem', color: '#666' }}>
+                    <small>
                       Add Okta group names and app role. Ensure your Okta Authorization Server returns a <strong>groups</strong> claim.
                     </small>
                     {Object.entries(safeGroupToRoleMapping).filter(([k]) => k && !k.startsWith('__')).map(([groupName, appRole]) => (
-                      <div key={groupName} style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginBottom: '0.5rem' }}>
+                      <div key={groupName} className="settings-inline-row">
                         <input
                           type="text"
                           className="form-control"
@@ -1119,7 +1087,6 @@ function SSOIntegration({ onClose, embedded = false }) {
                             setOauthConfig({ ...oauthConfig, groupToRoleMapping: next });
                           }}
                           disabled={!canEdit}
-                          style={{ flex: 1 }}
                         />
                         <select
                           className="form-control"
@@ -1129,7 +1096,6 @@ function SSOIntegration({ onClose, embedded = false }) {
                             groupToRoleMapping: { ...safeGroupToRoleMapping, [groupName]: e.target.value }
                           })}
                           disabled={!canEdit}
-                          style={{ width: '160px' }}
                         >
                           <option value="User">User</option>
                           <option value="Assessor">Assessor</option>
@@ -1148,13 +1114,12 @@ function SSOIntegration({ onClose, embedded = false }) {
                         </button>
                       </div>
                     ))}
-                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginTop: '0.5rem' }}>
+                    <div className="settings-inline-row">
                       <input
                         type="text"
                         className="form-control"
                         placeholder="e.g. OSCAL-Admins"
                         id="new-group-name"
-                        style={{ flex: 1, maxWidth: '240px' }}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault();
@@ -1175,7 +1140,6 @@ function SSOIntegration({ onClose, embedded = false }) {
                         className="form-control"
                         id="new-group-role"
                         defaultValue="User"
-                        style={{ width: '140px' }}
                         disabled={!canEdit}
                       >
                         <option value="User">User</option>
@@ -1218,32 +1182,30 @@ function SSOIntegration({ onClose, embedded = false }) {
                 >
                   {testing ? '⏳ Testing...' : '🔍 Test Okta Connection'}
                 </button>
-              </div>
+              </SettingsCard>
 
               {/* Azure AD */}
-              <div className="provider-config">
-                <div className="provider-header">
-                  <div className="provider-title">
-                    <span className="provider-icon">☁️</span>
-                    <h4>Microsoft Azure AD / Entra ID</h4>
-                  </div>
-                  <label className="toggle-switch">
-                    <input
-                      type="checkbox"
-                      checked={azureProvider.enabled}
-                      onChange={(e) => canEdit && setOauthConfig({
-                        ...oauthConfig,
-                        providers: {
-                          ...oauthConfig.providers,
-                          azure: { ...azureProvider, enabled: e.target.checked }
-                        }
-                      })}
-                      disabled={!canEdit}
-                    />
-                    <span className="toggle-slider"></span>
-                    <span className="toggle-label">{azureProvider.enabled ? 'Enabled' : 'Disabled'}</span>
-                  </label>
-                </div>
+              <SettingsCard
+                icon="☁️"
+                title="Microsoft Azure AD / Entra ID"
+                actions={<label className="toggle-switch">
+                  <input
+                    aria-label="Enable Microsoft Azure AD / Entra ID"
+                    type="checkbox"
+                    checked={azureProvider.enabled}
+                    onChange={(e) => canEdit && setOauthConfig({
+                      ...oauthConfig,
+                      providers: {
+                        ...oauthConfig.providers,
+                        azure: { ...azureProvider, enabled: e.target.checked }
+                      }
+                    })}
+                    disabled={!canEdit}
+                  />
+                  <span className="toggle-slider" aria-hidden="true"></span>
+                  <span className="toggle-label">{azureProvider.enabled ? 'Enabled' : 'Disabled'}</span>
+                </label>}
+              >
 
                 <div className="form-row-3">
                   <div className="form-group">
@@ -1308,7 +1270,6 @@ function SSOIntegration({ onClose, embedded = false }) {
                     className="form-control"
                     value={azureProvider.redirectUri || ''}
                     disabled
-                    style={{ background: '#f0f0f0' }}
                   />
                   <small>Configure this URL in your Azure App Registration</small>
                 </div>
@@ -1320,32 +1281,30 @@ function SSOIntegration({ onClose, embedded = false }) {
                 >
                   🔍 Test Azure AD Connection
                 </button>
-              </div>
+              </SettingsCard>
 
               {/* Google */}
-              <div className="provider-config">
-                <div className="provider-header">
-                  <div className="provider-title">
-                    <span className="provider-icon">🔵</span>
-                    <h4>Google OAuth 2.0</h4>
-                  </div>
-                  <label className="toggle-switch">
-                    <input
-                      type="checkbox"
-                      checked={googleProvider.enabled}
-                      onChange={(e) => canEdit && setOauthConfig({
-                        ...oauthConfig,
-                        providers: {
-                          ...oauthConfig.providers,
-                          google: { ...googleProvider, enabled: e.target.checked }
-                        }
-                      })}
-                      disabled={!canEdit}
-                    />
-                    <span className="toggle-slider"></span>
-                    <span className="toggle-label">{googleProvider.enabled ? 'Enabled' : 'Disabled'}</span>
-                  </label>
-                </div>
+              <SettingsCard
+                icon="🔵"
+                title="Google OAuth 2.0"
+                actions={<label className="toggle-switch">
+                  <input
+                    aria-label="Enable Google OAuth 2.0"
+                    type="checkbox"
+                    checked={googleProvider.enabled}
+                    onChange={(e) => canEdit && setOauthConfig({
+                      ...oauthConfig,
+                      providers: {
+                        ...oauthConfig.providers,
+                        google: { ...googleProvider, enabled: e.target.checked }
+                      }
+                    })}
+                    disabled={!canEdit}
+                  />
+                  <span className="toggle-slider" aria-hidden="true"></span>
+                  <span className="toggle-label">{googleProvider.enabled ? 'Enabled' : 'Disabled'}</span>
+                </label>}
+              >
 
                 <div className="form-row-2">
                   <div className="form-group">
@@ -1392,7 +1351,6 @@ function SSOIntegration({ onClose, embedded = false }) {
                     className="form-control"
                     value={googleProvider.redirectUri || ''}
                     disabled
-                    style={{ background: '#f0f0f0' }}
                   />
                   <small>Configure this URL in Google Cloud Console</small>
                 </div>
@@ -1404,32 +1362,30 @@ function SSOIntegration({ onClose, embedded = false }) {
                 >
                   🔍 Test Google Connection
                 </button>
-              </div>
+              </SettingsCard>
 
               {/* GitHub */}
-              <div className="provider-config">
-                <div className="provider-header">
-                  <div className="provider-title">
-                    <span className="provider-icon">⚫</span>
-                    <h4>GitHub OAuth 2.0</h4>
-                  </div>
-                  <label className="toggle-switch">
-                    <input
-                      type="checkbox"
-                      checked={githubProvider.enabled}
-                      onChange={(e) => canEdit && setOauthConfig({
-                        ...oauthConfig,
-                        providers: {
-                          ...oauthConfig.providers,
-                          github: { ...githubProvider, enabled: e.target.checked }
-                        }
-                      })}
-                      disabled={!canEdit}
-                    />
-                    <span className="toggle-slider"></span>
-                    <span className="toggle-label">{githubProvider.enabled ? 'Enabled' : 'Disabled'}</span>
-                  </label>
-                </div>
+              <SettingsCard
+                icon="⚫"
+                title="GitHub OAuth 2.0"
+                actions={<label className="toggle-switch">
+                  <input
+                    aria-label="Enable GitHub OAuth 2.0"
+                    type="checkbox"
+                    checked={githubProvider.enabled}
+                    onChange={(e) => canEdit && setOauthConfig({
+                      ...oauthConfig,
+                      providers: {
+                        ...oauthConfig.providers,
+                        github: { ...githubProvider, enabled: e.target.checked }
+                      }
+                    })}
+                    disabled={!canEdit}
+                  />
+                  <span className="toggle-slider" aria-hidden="true"></span>
+                  <span className="toggle-label">{githubProvider.enabled ? 'Enabled' : 'Disabled'}</span>
+                </label>}
+              >
 
                 <div className="form-row-2">
                   <div className="form-group">
@@ -1476,14 +1432,13 @@ function SSOIntegration({ onClose, embedded = false }) {
                 >
                   🔍 Test GitHub Connection
                 </button>
-              </div>
-            </div>
-          </div>
+              </SettingsCard>
+          </>
         )}
       </div>
 
       {canEdit && (
-        <div className="sso-footer">
+        <div className="settings-actions">
           <button
             className="btn-primary btn-large"
             onClick={handleSaveConfiguration}
@@ -1498,4 +1453,3 @@ function SSOIntegration({ onClose, embedded = false }) {
 }
 
 export default SSOIntegration;
-

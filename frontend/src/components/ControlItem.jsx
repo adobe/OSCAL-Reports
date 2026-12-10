@@ -11,9 +11,12 @@ import { useAuth } from '../contexts/AuthContext';
 import { buildAuthenticatedJsonHeaders } from '../utils/authenticatedFetch.js';
 import ControlSuggestions from './ControlSuggestions';
 import { STATUS_OPTIONS } from '../constants/controlStatus.js';
+import GuardianControlEvidence from './GuardianControlEvidence.jsx';
+import ControlTypeOptions from './ControlTypeOptions.jsx';
+import { historyDate, isGuardianControl } from '../services/guardianControlData.js';
 import './ControlItem.css';
 
-function ControlItem({ control, isExpanded, onToggle, onUpdate, allControls = [], databaseIntegrationEnabled = false, adobeTeamOptions = [] }) {
+function ControlItem({ control, isExpanded, onToggle, onUpdate, allControls = [], databaseIntegrationEnabled = false, adobeTeamOptions = [], oscalBackMatterResources }) {
   const { canEditImplementationStatus, getAuthConfig } = useAuth();
   const [fetchingData, setFetchingData] = useState({});
   const [credentials, setCredentials] = useState([]);
@@ -275,7 +278,7 @@ function ControlItem({ control, isExpanded, onToggle, onUpdate, allControls = []
                   className={`form-control status-select status-${control.status || 'not-assessed'}`}
                   value={control.status}
                   onChange={handleStatusChange}
-                  disabled={!canEditImplementationStatus()}
+                  disabled={isGuardianControl(control) || !canEditImplementationStatus()}
                 >
                   {STATUS_OPTIONS.map(option => (
                     <option key={option.value} value={option.value}>
@@ -451,15 +454,15 @@ function ControlItem({ control, isExpanded, onToggle, onUpdate, allControls = []
                 value={control.controlType || ''}
                 onChange={(e) => onUpdate(control.id, 'controlType', e.target.value)}
               >
-                <option value="">Select...</option>
-                <option value="Policy">Policy</option>
-                <option value="Process (Isolated Implementation by Human)">Process (Isolated Implementation by Human)</option>
-                <option value="Orchestrated in Clusters or Pools by Tools">Orchestrated in Clusters or Pools by Tools</option>
-                <option value="Automated by Tools">Automated by Tools</option>
+                <ControlTypeOptions value={control.controlType} />
               </select>
             </div>
 
-            {control.controlType === 'Automated by Tools' ? (
+            {isGuardianControl(control) ? (
+              <GuardianControlEvidence control={control} resources={oscalBackMatterResources}
+                canOverride={canEditImplementationStatus()}
+                onChange={(field, value) => field === 'status' ? handleStatusChange({ target: { value } }) : onUpdate(control.id, field, value)} />
+            ) : control.controlType === 'Automated by Tools' ? (
               <>
                 <div className="form-group">
                   <label htmlFor={`apiUrl-${control.id}`}>API URL for Real-time Data</label>
@@ -498,14 +501,14 @@ function ControlItem({ control, isExpanded, onToggle, onUpdate, allControls = []
                         <div key={index} className="api-history-entry">
                           <div className="api-history-header">
                             <span className="api-history-date">
-                              📅 {new Date(entry.timestamp).toLocaleString()}
+                              📅 {historyDate(entry?.timestamp)}
                             </span>
                             <span className="api-history-status">
-                              {entry.success ? '✅ Success' : '❌ Failed'}
+                              {entry?.success === true ? '✅ Success' : entry?.success === false ? '❌ Failed' : 'Result unavailable'}
                             </span>
                           </div>
                           <div className="api-history-data">
-                            <pre>{JSON.stringify(entry.data, null, 2)}</pre>
+                            <pre>{JSON.stringify(entry?.data, null, 2)}</pre>
                           </div>
                         </div>
                       ))}
@@ -562,6 +565,7 @@ function ControlItem({ control, isExpanded, onToggle, onUpdate, allControls = []
                     >
                       <option value="">Not Set</option>
                       <option value="continuous">Continuous</option>
+                      <option value="daily">Daily</option>
                       <option value="monthly">Monthly</option>
                       <option value="quarterly">Quarterly</option>
                       <option value="semi-annual">Semi-Annual</option>

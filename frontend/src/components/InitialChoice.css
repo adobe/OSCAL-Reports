@@ -15,19 +15,11 @@
   margin-bottom: 1.5rem;
 }
 
-.initial-choice-header h1 {
-  font-size: 1.8rem;
-  color: var(--primary);
-  margin-bottom: 0.4rem;
-}
-
-.subtitle {
-  font-size: 1.4rem;
-  color: #e0e7ff;
-  font-weight: 300;
-  margin-top: 0;
-  margin-bottom: 2rem;
-  text-align: center;
+.initial-choice-header h2 {
+  font-size: clamp(1.5rem, 2vw, 1.75rem);
+  font-weight: 650;
+  line-height: 1.3;
+  color: var(--text-primary);
 }
 
 .choice-cards {
@@ -56,7 +48,7 @@
   text-align: center;
 }
 
-.choice-card h2 {
+.initial-choice-container .choice-card > h3 {
   font-size: 1.5rem;
   color: var(--dark);
   margin-bottom: 0.4rem;
@@ -184,7 +176,7 @@
   margin-bottom: 0.75rem;
 }
 
-.start-fresh-content h3 {
+.start-fresh-content h4 {
   font-size: 1.2rem;
   color: var(--dark);
   margin-bottom: 0.4rem;
@@ -267,10 +259,6 @@
     padding: 0 1rem;
   }
 
-  .initial-choice-header h1 {
-    font-size: 2rem;
-  }
-
   .choice-card {
     padding: 1.5rem;
   }
@@ -279,4 +267,3 @@
     padding: 2rem 1rem;
   }
 }
-

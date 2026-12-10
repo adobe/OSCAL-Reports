@@ -268,6 +268,18 @@ variable "oscal_ssm_post_boot_association_enabled" {
   default     = true
 }
 
+variable "oscal_splunk_alert_topic_arn" {
+  description = "Optional existing SNS topic ARN for Splunk forwarding CloudWatch alarms. The topic must permit CloudWatch alarm delivery and have a confirmed subscriber."
+  type        = string
+  default     = null
+  nullable    = true
+
+  validation {
+    condition     = var.oscal_splunk_alert_topic_arn == null || can(regex("^arn:[^:]+:sns:[^:]+:[0-9]{12}:[A-Za-z0-9_-]+$", var.oscal_splunk_alert_topic_arn))
+    error_message = "oscal_splunk_alert_topic_arn must be an SNS topic ARN or null."
+  }
+}
+
 variable "oscal_ssm_release_s3_prefix" {
   description = "Optional object prefix inside s3_logs_bucket_name for SSM post-boot sync (e.g. releases/current). When set, instance role gains s3:GetObject on that prefix and the SSM document runs aws s3 sync into /opt/oscal/app (no --delete). Leave null to skip."
   type        = string
@@ -535,7 +547,7 @@ variable "rds_additional_ingress_ipv4_cidr_blocks" {
   }
 }
 
-# Pass vault ↔ Secrets Manager (ec2_automation); single bundle secret + instance IAM
+# Pass vault ↔ Secrets Manager (oscal-scheduled-maintenance); single bundle secret + instance IAM
 variable "oscal_pass_secrets_sync_enabled" {
   description = "When true, create aws_secretsmanager_secret for OSCAL Pass sync and grant EC2 instance role Get/Put/Describe on it. Set false to skip secret creation (e.g. account not ready)."
   type        = bool

@@ -8,6 +8,10 @@
  */
 import { normalizeAdobeTeamResponsibleSlots } from './utils/adobeTeamResponsible.js';
 import { getDefaultSystemStatus } from './utils/constants.js';
+import {
+  catalogStructureProp, guardianControlFields, implementationNarrativeProp,
+  readGuardianControlFields, resolveEffectiveControlStatus, restoreOSCALPropValue,
+} from './guardianOSCAL.js';
 
 /**
  * SSP Comparison Module - Direct Catalog Comparison
@@ -99,6 +103,10 @@ export function compareWithExistingSSP(catalogControls, existingSSP, catalogData
         
         // Pre-populate ALL existing user data (implementation, status, etc.)
         status: existingControl.status || 'not-assessed',
+        oscalUuid: existingControl.oscalUuid,
+        oscalLinks: existingControl.oscalLinks,
+        ...Object.fromEntries(Object.keys(guardianControlFields).flatMap(key =>
+          existingControl[key] === undefined ? [] : [[key, existingControl[key]]])),
         implementation: existingControl.implementation || '',
         remarks: existingControl.remarks || '',
         responsibleParty: existingControl.responsibleParty || '',
@@ -110,6 +118,7 @@ export function compareWithExistingSSP(catalogControls, existingSSP, catalogData
         nextReviewDate: existingControl.nextReviewDate || '',
         controlType: existingControl.controlType || '',
         evidence: existingControl.evidence || '',
+        testingObjective: existingControl.testingObjective || '',
         testingProcedure: existingControl.testingProcedure || '',
         testingFrequency: existingControl.testingFrequency || '',
         lastTestDate: existingControl.lastTestDate || '',
@@ -311,15 +320,23 @@ export function extractControlsFromSSP(sspData) {
         catalogDescription = extractDescription(req);
       }
       
+      const guardianFields = readGuardianControlFields(req.props);
+      const hasGuardian = Array.isArray(apiDataHistory) &&
+        apiDataHistory.some(entry => entry?.provider && entry?.generatedAt);
       const controlData = {
         id: req['control-id'] || req.id,
+        ...(req.uuid && { oscalUuid: req.uuid }),
+        ...(Array.isArray(req.links) && { oscalLinks: req.links }),
         catalogTitle,
         catalogDescription,
         groupTitle,
         
         // User implementation data (from props or fallback to direct properties)
-        status,
-        implementation: req.implementation || req.description || '',
+        status: resolveEffectiveControlStatus({ status, ...guardianFields }),
+        ...guardianFields,
+        ...(hasGuardian && { guardianStatus: guardianFields.guardianStatus || status }),
+        implementation: restoreOSCALPropValue(readPropValue(req.props, implementationNarrativeProp)) ||
+          req.implementation || req.description || '',
         remarks: req.remarks || '',
         responsibleParty: responsibleParty || req.responsibleParty || req['responsible-roles']?.[0] || '',
         adobeTeamResponsible: normalizeAdobeTeamResponsibleSlots(
@@ -331,14 +348,17 @@ export function extractControlsFromSSP(sspData) {
         reviewDate: reviewDate || req.reviewDate || '',
         nextReviewDate: nextReviewDate || req.nextReviewDate || '',
         controlType: controlType || req.controlType || '',
-        evidence: evidence || req.evidence || '',
-        testingProcedure: testingProcedure || req.testingProcedure || '',
+        evidence: hasGuardian && !req.links?.some(link => link.rel === 'evidence')
+          ? restoreOSCALPropValue(evidence || req.evidence || '') : evidence || req.evidence || '',
+        testingObjective: restoreOSCALPropValue(readPropValue(req.props, 'testing-objective') || req.testingObjective || ''),
+        testingProcedure: hasGuardian ? restoreOSCALPropValue(testingProcedure) : testingProcedure || req.testingProcedure || '',
         testingFrequency: testingFrequency || req.testingFrequency || '',
         lastTestDate: lastTestDate || req.lastTestDate || '',
         apiUrl: apiUrl || req.apiUrl || '',
         apiCredentialId: apiCredentialId || req.apiCredentialId || '',
         apiResponseData: apiResponseData || req.apiResponseData || null,
-        apiDataHistory: apiDataHistory || req.apiDataHistory || [],
+        apiDataHistory: Array.isArray(apiDataHistory) && apiDataHistory.length
+          ? apiDataHistory : Array.isArray(req.apiDataHistory) ? req.apiDataHistory : [],
         riskRating: riskRating || req.riskRating || '',
         residualRisk: residualRisk || req.residualRisk || '',
         justification: justification || req.justification || '',
@@ -656,6 +676,9 @@ function extractSystemInfoFromSSP(sspData) {
 }
 
 const IMPLEMENTATION_PROP_NAMES = new Set([
+  ...Object.values(guardianControlFields),
+  implementationNarrativeProp,
+  catalogStructureProp,
   'implementation-status',
   'catalog-control-title',
   'catalog-control-description',
@@ -776,14 +799,24 @@ function implementedRequirementToCatalogControl(req) {
   }
   const props = Array.isArray(req.props) ? req.props : [];
   const catalogOnlyProps = props.filter((p) => p?.name && !IMPLEMENTATION_PROP_NAMES.has(p.name));
+  let structure;
+  const storedStructure = readPropValue(props, catalogStructureProp);
+  if (storedStructure) {
+    try {
+      structure = JSON.parse(storedStructure);
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      console.warn('Ignoring invalid catalog-control-structure property.');
+    }
+  }
 
   return {
     id,
-    class: req.class,
+    class: req.class || (typeof structure?.class === 'string' ? structure.class : undefined),
     title: readPropValue(props, 'catalog-control-title') || req.title || '',
     description: readPropValue(props, 'catalog-control-description') || extractDescription(req),
-    parts: req.parts || [],
-    params: req.params || [],
+    parts: req.parts || (Array.isArray(structure?.parts) ? structure.parts : []),
+    params: req.params || (Array.isArray(structure?.params) ? structure.params : []),
     props: catalogOnlyProps,
     groupTitle: readPropValue(props, 'group-title') || readPropValue(props, 'control-group') || '',
   };
@@ -886,5 +919,8 @@ export function prepareSspExportPayload(sspData, controlEdits = {}) {
     version: compared.systemInfo?.version || metadata.version,
   };
 
-  return { controls, systemInfo, metadata };
+  const resources = root['system-security-plan']?.['back-matter']?.resources;
+  return { controls, systemInfo, metadata,
+    ...(Array.isArray(resources) && { oscalBackMatterResources: resources }),
+  };
 }
