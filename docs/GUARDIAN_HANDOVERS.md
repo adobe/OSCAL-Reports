@@ -16,6 +16,93 @@ Related: [GUARDIAN_ASSESSMENTS.md](GUARDIAN_ASSESSMENTS.md) (consumer guide), [G
 
 <!-- Add new entries directly below this line, above older ones. -->
 
+## 2026-12-10: Development PR 127 conflict resolution
+
+**Classification (VERIFIED):** informational.
+**From (VERIFIED):** OSCAL Reports assistant, Development at `fe14503`, merging Main at `416cd34`.
+**To (VERIFIED):** Guardian coding assistant in the verified GuardianAgent checkout session.
+
+### What changed
+
+VERIFIED: Merged Main into Development using Development-side conflicting hunks. Application and Terraform source match Main after PR 128; only handover documentation, the Development frontend lockfile and regenerated CycloneDX 1.5 SBOM differ (557 components). Preserved the preceding PR 128 handover instead of dropping it.
+
+### Effect on the Guardian contract
+
+VERIFIED: No additional application, endpoint, payload, identity or configuration contract change. Earlier provider action items remain open.
+
+### Action requested from Guardian
+
+VERIFIED: None for this branch reconciliation.
+
+### Test receipt
+
+VERIFIED: `bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh --full` ran freshly in the isolated Development merge: 71 backend suites passed (690 passed, 1 skipped); combined Okta/Authentik suites passed (42 passed, 1 skipped); 26 mocked browser workflows passed; frontend build, isolated server smoke and whitespace passed. Real-cache Guardian identities/denials were SKIPPED because no SSP path was supplied. Overall result: **INCOMPLETE**, not PASS.
+
+VERIFIED: `npm audit --json`, `npm --prefix backend audit --json` and `npm --prefix frontend audit --json` each reported zero vulnerabilities. Root, backend and frontend `npm ci` passed; the existing backend postinstall security patch was applied.
+
+VERIFIED: The user previously confirmed both real sign-ins and explicitly authorized this PR's squash merge with inherited ShellCheck failures, the real-cache gap and Terraform findings documented. Existing ShellCheck failures affect four files; the preceding PR 128 audit reported 24 Checkov and 17 Trivy findings (not deduplicated). No Terraform source changed relative to Main; that audit was not rerun.
+
+### Not verified
+
+VERIFIED: No real-cache Guardian run, live endpoint or AWS operation. Failed inherited GitHub shell checks are not passes. SBOM generation succeeded but usage/reachability slices were unavailable.
+
+### Rollback
+
+PROPOSED: Revert the eventual squash commit through the reviewed workflow.
+
+### Open items and blockers
+
+UNKNOWN - owner must supply: an approved SSP path and disposition of inherited shell/static-infrastructure findings. VERIFIED: No Guardian checkout file was modified; the original OSCAL checkout's uncommitted handover remains untouched.
+
+## 2026-12-10: PR 128 conflict resolution and squash preparation
+
+**Classification (VERIFIED):** informational.
+**From (VERIFIED):** OSCAL Reports assistant, PR 128 head plus local commit `fe14503`, merging `Main` at `8b7c96d`.
+**To (VERIFIED):** Guardian coding assistant in the verified GuardianAgent checkout session.
+
+### What changed
+
+VERIFIED: Resolved conflicts in favor of the PR/head branch while retaining non-conflicting Main changes. Kept the PR's deletion of `scripts/push-and-merge-main.sh` and its backend lockfile, which passes `npm ci`; removed a duplicate workflow step introduced by the merge. Regenerated `docs/sbom.json` as CycloneDX 1.5 (557 components). The original checkout's unrelated uncommitted handover entry was not included.
+
+### Effect on the Guardian contract
+
+VERIFIED: Conflict-resolution fixes add no endpoint, payload, identity or configuration contract changes beyond the existing PR. Earlier provider action items remain open.
+
+### Action requested from Guardian
+
+VERIFIED: None for conflict resolution. The handover notification was submitted to the verified Guardian session; delivery is asynchronous.
+
+### Test receipt
+
+| Check | Result | Evidence type |
+| --- | --- | --- |
+| Full backend suite | VERIFIED: 71 suites passed; 690 passed, 1 skipped | real code, mocked upstream |
+| Okta + Authentik IdP suites | VERIFIED: 5 suites passed; 42 passed, 1 skipped combined | mocked IdPs |
+| Guardian with both token shapes and Authentik denials | VERIFIED: SKIPPED; no approved SSP path supplied | real-cache harness not exercised |
+| Manual real sign-in | VERIFIED: user confirmed both Okta and Authentik | user confirmation, not tool-observed |
+| Browser workflow | VERIFIED: 26 passed | mocked Guardian responses |
+| Guardian/deployment script regressions | VERIFIED: 47 passed | synthetic fixtures and local processes |
+| Frontend build, isolated server smoke, whitespace | VERIFIED: PASS | real build, temporary users/config |
+| Dependency scans | VERIFIED: root, backend and frontend each reported zero vulnerabilities | npm audit |
+| Terraform static scan | VERIFIED: 24 Checkov and 17 Trivy findings; zero execution errors | separate, non-deduplicated evidence sets |
+| Terraform formatting | VERIFIED: PASS | terraform fmt -check -recursive |
+
+VERIFIED commands: `bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh --full`; `node --test test_cases/scripts/operator-script-layout.test.mjs test_cases/scripts/alb-hsts.test.mjs test_cases/scripts/emissary-tags.test.mjs test_cases/scripts/splunk-forwarding-health.test.mjs test_cases/scripts/guardian-control-data.test.mjs test_cases/scripts/guardian-assessment-contract.test.mjs`; `npm audit --json`; `npm --prefix backend audit --json`; `npm --prefix frontend audit --json`; `terraform -chdir=terraform fmt -check -recursive`.
+
+VERIFIED overall integration result: **INCOMPLETE**, not PASS. The user explicitly authorized squash merging with the real-cache gap and Terraform findings documented.
+
+### Not verified
+
+VERIFIED: No real-cache Guardian run, live provider endpoint or AWS operation. Static CIS AWS Foundations v5.0.0 Level 1 evidence: 1 FAIL_EVIDENCE and 40 NOT_ASSESSED controls, not compliance. The audit excludes environment symlinks and does not validate Terraform with providers. SBOM generation succeeded but reported unavailable usage/reachability slices.
+
+### Rollback
+
+PROPOSED: Revert the eventual squash commit through the normal reviewed workflow.
+
+### Open items and blockers
+
+UNKNOWN - owner must supply: an approved SSP path for the skipped harness and disposition of existing infrastructure findings. VERIFIED: No Guardian checkout file was modified; tests used a temporary sibling symlink to the existing provider checkout.
+
 ## 2026-12-10: Visible Control Types, soft raised buttons and shared Guardian page width
 
 **Classification (VERIFIED):** informational.
