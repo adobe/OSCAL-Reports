@@ -16,6 +16,44 @@ Related: [GUARDIAN_ASSESSMENTS.md](GUARDIAN_ASSESSMENTS.md) (consumer guide), [G
 
 <!-- Add new entries directly below this line, above older ones. -->
 
+## 2026-12-10: Development PR 127 conflict resolution
+
+**Classification (VERIFIED):** informational.
+**From (VERIFIED):** OSCAL Reports assistant, Development at `fe14503`, merging Main at `416cd34`.
+**To (VERIFIED):** Guardian coding assistant in the verified GuardianAgent checkout session.
+
+### What changed
+
+VERIFIED: Merged Main into Development using Development-side conflicting hunks. Application and Terraform source match Main after PR 128; only handover documentation, the Development frontend lockfile and regenerated CycloneDX 1.5 SBOM differ (557 components). Preserved the preceding PR 128 handover instead of dropping it.
+
+### Effect on the Guardian contract
+
+VERIFIED: No additional application, endpoint, payload, identity or configuration contract change. Earlier provider action items remain open.
+
+### Action requested from Guardian
+
+VERIFIED: None for this branch reconciliation.
+
+### Test receipt
+
+VERIFIED: `bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh --full` ran freshly in the isolated Development merge: 71 backend suites passed (690 passed, 1 skipped); combined Okta/Authentik suites passed (42 passed, 1 skipped); 26 mocked browser workflows passed; frontend build, isolated server smoke and whitespace passed. Real-cache Guardian identities/denials were SKIPPED because no SSP path was supplied. Overall result: **INCOMPLETE**, not PASS.
+
+VERIFIED: `npm audit --json`, `npm --prefix backend audit --json` and `npm --prefix frontend audit --json` each reported zero vulnerabilities. Root, backend and frontend `npm ci` passed; the existing backend postinstall security patch was applied.
+
+VERIFIED: The user previously confirmed both real sign-ins and explicitly authorized this PR's squash merge with inherited ShellCheck failures, the real-cache gap and Terraform findings documented. Existing ShellCheck failures affect four files; the preceding PR 128 audit reported 24 Checkov and 17 Trivy findings (not deduplicated). No Terraform source changed relative to Main; that audit was not rerun.
+
+### Not verified
+
+VERIFIED: No real-cache Guardian run, live endpoint or AWS operation. Failed inherited GitHub shell checks are not passes. SBOM generation succeeded but usage/reachability slices were unavailable.
+
+### Rollback
+
+PROPOSED: Revert the eventual squash commit through the reviewed workflow.
+
+### Open items and blockers
+
+UNKNOWN - owner must supply: an approved SSP path and disposition of inherited shell/static-infrastructure findings. VERIFIED: No Guardian checkout file was modified; the original OSCAL checkout's uncommitted handover remains untouched.
+
 ## 2026-12-10: PR 128 conflict resolution and squash preparation
 
 **Classification (VERIFIED):** informational.
