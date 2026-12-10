@@ -16,6 +16,55 @@ Related: [GUARDIAN_ASSESSMENTS.md](GUARDIAN_ASSESSMENTS.md) (consumer guide), [G
 
 <!-- Add new entries directly below this line, above older ones. -->
 
+## 2026-12-10: PR 128 conflict resolution and squash preparation
+
+**Classification (VERIFIED):** informational.
+**From (VERIFIED):** OSCAL Reports assistant, PR 128 head plus local commit `fe14503`, merging `Main` at `8b7c96d`.
+**To (VERIFIED):** Guardian coding assistant in the verified GuardianAgent checkout session.
+
+### What changed
+
+VERIFIED: Resolved conflicts in favor of the PR/head branch while retaining non-conflicting Main changes. Kept the PR's deletion of `scripts/push-and-merge-main.sh` and its backend lockfile, which passes `npm ci`; removed a duplicate workflow step introduced by the merge. Regenerated `docs/sbom.json` as CycloneDX 1.5 (557 components). The original checkout's unrelated uncommitted handover entry was not included.
+
+### Effect on the Guardian contract
+
+VERIFIED: Conflict-resolution fixes add no endpoint, payload, identity or configuration contract changes beyond the existing PR. Earlier provider action items remain open.
+
+### Action requested from Guardian
+
+VERIFIED: None for conflict resolution. The handover notification was submitted to the verified Guardian session; delivery is asynchronous.
+
+### Test receipt
+
+| Check | Result | Evidence type |
+| --- | --- | --- |
+| Full backend suite | VERIFIED: 71 suites passed; 690 passed, 1 skipped | real code, mocked upstream |
+| Okta + Authentik IdP suites | VERIFIED: 5 suites passed; 42 passed, 1 skipped combined | mocked IdPs |
+| Guardian with both token shapes and Authentik denials | VERIFIED: SKIPPED; no approved SSP path supplied | real-cache harness not exercised |
+| Manual real sign-in | VERIFIED: user confirmed both Okta and Authentik | user confirmation, not tool-observed |
+| Browser workflow | VERIFIED: 26 passed | mocked Guardian responses |
+| Guardian/deployment script regressions | VERIFIED: 47 passed | synthetic fixtures and local processes |
+| Frontend build, isolated server smoke, whitespace | VERIFIED: PASS | real build, temporary users/config |
+| Dependency scans | VERIFIED: root, backend and frontend each reported zero vulnerabilities | npm audit |
+| Terraform static scan | VERIFIED: 24 Checkov and 17 Trivy findings; zero execution errors | separate, non-deduplicated evidence sets |
+| Terraform formatting | VERIFIED: PASS | terraform fmt -check -recursive |
+
+VERIFIED commands: `bash .github/skills/guardian-integration-handover/scripts/verify-guardian-integration.sh --full`; `node --test test_cases/scripts/operator-script-layout.test.mjs test_cases/scripts/alb-hsts.test.mjs test_cases/scripts/emissary-tags.test.mjs test_cases/scripts/splunk-forwarding-health.test.mjs test_cases/scripts/guardian-control-data.test.mjs test_cases/scripts/guardian-assessment-contract.test.mjs`; `npm audit --json`; `npm --prefix backend audit --json`; `npm --prefix frontend audit --json`; `terraform -chdir=terraform fmt -check -recursive`.
+
+VERIFIED overall integration result: **INCOMPLETE**, not PASS. The user explicitly authorized squash merging with the real-cache gap and Terraform findings documented.
+
+### Not verified
+
+VERIFIED: No real-cache Guardian run, live provider endpoint or AWS operation. Static CIS AWS Foundations v5.0.0 Level 1 evidence: 1 FAIL_EVIDENCE and 40 NOT_ASSESSED controls, not compliance. The audit excludes environment symlinks and does not validate Terraform with providers. SBOM generation succeeded but reported unavailable usage/reachability slices.
+
+### Rollback
+
+PROPOSED: Revert the eventual squash commit through the normal reviewed workflow.
+
+### Open items and blockers
+
+UNKNOWN - owner must supply: an approved SSP path for the skipped harness and disposition of existing infrastructure findings. VERIFIED: No Guardian checkout file was modified; tests used a temporary sibling symlink to the existing provider checkout.
+
 ## 2026-12-10: Visible Control Types, soft raised buttons and shared Guardian page width
 
 **Classification (VERIFIED):** informational.
