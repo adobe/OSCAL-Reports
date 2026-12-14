@@ -26,12 +26,12 @@
     "node": ">=24.9.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "concurrently": "^10.1.0"
   },
   "dependencies": {
     "express": "^5.2.1",
-    "qs": "^6.16.0"
+    "qs": "^6.17.2"
   },
   "overrides": {
     "axios": ">=1.19.0",
