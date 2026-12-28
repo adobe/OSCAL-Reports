@@ -24,9 +24,9 @@
   "devDependencies": {
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "esbuild": "^0.28.2",
-    "vite": "^8.4.2"
+    "vite": "^8.4.6"
   },
   "overrides": {
     "rollup": ">=4.59.0",
